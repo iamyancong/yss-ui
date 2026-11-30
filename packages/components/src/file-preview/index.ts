@@ -14,6 +14,7 @@ export {
 } from './renderers/registry';
 export { FileLoadError, MissingDependencyError } from './errors';
 export {
+  CorruptedEncryptedFileError,
   InvalidPasswordError,
   UnsupportedEncryptionError,
   decryptOoxmlPackage,

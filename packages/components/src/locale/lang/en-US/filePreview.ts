@@ -46,11 +46,14 @@ const filePreview: YssFilePreviewLocale = {
   passwordDecrypting: 'Decrypting…',
   passwordUnsupported:
     'This encryption method cannot be decrypted in the browser. Download the file and open it in Excel or WPS.',
+  passwordCorrupted:
+    'The file is corrupted or has been tampered with (integrity check failed). Please obtain the file again, or download it and open it in Excel / WPS.',
   missingDepTitle: 'Preview dependency missing',
   missingDepDesc: 'Previewing this format requires the package: {pkg}',
   unsupportedTitle: 'Preview of {type} files is not supported',
   unsupportedDesc: 'Supported formats: {types}. Please download other formats to view them.',
   errorTitle: 'Failed to parse file',
+  errorDesc: 'Failed to load or parse the file. Please retry, or download it and open it locally.',
   httpError: 'Failed to load file (HTTP {status})',
   networkError: 'Failed to load file. Check the network or CORS settings.',
   textPartial: 'Showing the first {loaded} of {total}',

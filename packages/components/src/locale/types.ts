@@ -258,11 +258,15 @@ export interface YssFilePreviewLocale {
   passwordDecrypting: string;
   /** 加密算法不受支持 */
   passwordUnsupported: string;
+  /** 加密文件已损坏或被篡改（完整性校验未通过） */
+  passwordCorrupted: string;
   missingDepTitle: string;
   missingDepDesc: string;
   unsupportedTitle: string;
   unsupportedDesc: string;
   errorTitle: string;
+  /** 通用解析失败兜底说明 */
+  errorDesc: string;
   httpError: string;
   networkError: string;
   textPartial: string;

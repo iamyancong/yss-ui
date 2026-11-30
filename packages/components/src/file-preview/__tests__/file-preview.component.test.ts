@@ -208,4 +208,53 @@ describe('YFilePreview', () => {
     const wrapper = mount(FilePreview, { props: { source: '', height: 320 } });
     expect(wrapper.attributes('style')).toContain('height: 320px');
   });
+
+  it('自定义渲染器抛错保留业务错误文案，内置渲染器未预期英文错误渲染本地化兜底文案', async () => {
+    registerPreviewRenderer({
+      types: ['custom'],
+      create: () => ({
+        async render() {
+          throw new Error('业务渲染失败');
+        },
+      }),
+    });
+
+    const customWrapper = mount(FilePreview, {
+      props: { source: textBuffer('payload'), fileName: 'a.custom', fileType: 'custom' },
+    });
+    await vi.waitFor(() => expect(customWrapper.classes()).toContain('yss-file-preview--error'));
+    const customDesc = customWrapper.find('.yss-file-preview__desc');
+    expect(customDesc.text()).toBe('业务渲染失败');
+    expect(customDesc.attributes('data-error-message')).toBe('业务渲染失败');
+    expect(customDesc.attributes('title')).toBe('业务渲染失败');
+    expect((customWrapper.emitted('error')?.[0]?.[0] as Error | undefined)?.message).toBe('业务渲染失败');
+    customWrapper.unmount();
+
+    const { textRenderer } = await import('../renderers/text');
+    const spy = vi.spyOn(textRenderer, 'create').mockImplementation(() => ({
+      async render() {
+        throw new Error('Unexpected raw English parser failure');
+      },
+    }));
+
+    try {
+      const builtinWrapper = mount(FilePreview, {
+        props: { source: textBuffer('payload'), fileName: 'broken.txt', fileType: 'txt' },
+      });
+
+      await vi.waitFor(() => expect(builtinWrapper.classes()).toContain('yss-file-preview--error'));
+      const desc = builtinWrapper.find('.yss-file-preview__desc');
+      expect(desc.text()).toBe('文件加载或解析失败，请重试，或下载后用本地软件打开');
+      expect(desc.text()).not.toContain('Unexpected raw English parser failure');
+      expect(desc.attributes('data-error-message')).toBe('Unexpected raw English parser failure');
+      expect(desc.attributes('title')).toBe('Unexpected raw English parser failure');
+
+      const emittedError = builtinWrapper.emitted('error')?.[0]?.[0] as Error | undefined;
+      expect(emittedError).toBeInstanceOf(Error);
+      expect(emittedError?.message).toBe('Unexpected raw English parser failure');
+      builtinWrapper.unmount();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

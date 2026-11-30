@@ -13,32 +13,28 @@ import { fingerprintEncryptedFile, getCachedPassword, setCachedPassword } from '
 
 const OOXML_ENCRYPTED_TYPES = new Set(['docx', 'xlsx', 'pptx']);
 
-/** CFB 目录里 UTF-16LE 的 EncryptedPackage（OOXML 加密信封特有） */
-const ENCRYPTED_PACKAGE_UTF16 = (() => {
-  const name = 'EncryptedPackage';
-  const out = new Uint8Array(name.length * 2);
-  for (let i = 0; i < name.length; i++) {
-    const code = name.charCodeAt(i);
-    out[i * 2] = code & 0xff;
-    out[i * 2 + 1] = code >> 8;
-  }
-  return out;
-})();
+/** CFB 目录里 UTF-16LE 的 EncryptedPackage（OOXML 加密信封特有，按 MS-CFB 大小写不敏感匹配） */
+const ENCRYPTED_PACKAGE_LOWER = 'encryptedpackage';
 
 function matchMagicBytes(bytes: Uint8Array, magic: readonly number[]): boolean {
   if (bytes.length < magic.length) return false;
   return magic.every((byte, index) => bytes[index] === byte);
 }
 
-function indexOfBytes(haystack: Uint8Array, needle: Uint8Array): number {
-  const last = haystack.length - needle.length;
+function hasEncryptedPackageUtf16(haystack: Uint8Array): boolean {
+  const byteLen = ENCRYPTED_PACKAGE_LOWER.length * 2;
+  const last = haystack.length - byteLen;
   outer: for (let i = 0; i <= last; i++) {
-    for (let j = 0; j < needle.length; j++) {
-      if (haystack[i + j] !== needle[j]) continue outer;
+    for (let j = 0; j < ENCRYPTED_PACKAGE_LOWER.length; j++) {
+      const lo = haystack[i + j * 2]!;
+      const hi = haystack[i + j * 2 + 1]!;
+      if (hi !== 0 || (lo | 0x20) !== ENCRYPTED_PACKAGE_LOWER.charCodeAt(j)) {
+        continue outer;
+      }
     }
-    return i;
+    return true;
   }
-  return -1;
+  return false;
 }
 
 /** 是否为 OOXML 办公格式（加密前后都按此类型渲染） */
@@ -52,7 +48,7 @@ export function isOoxmlType(type: string): boolean {
  */
 export function sniffOleEncrypted(bytes: Uint8Array): boolean {
   if (!matchMagicBytes(bytes, MAGIC_NUMBER_MAP.oleCompound)) return false;
-  return indexOfBytes(bytes, ENCRYPTED_PACKAGE_UTF16) !== -1;
+  return hasEncryptedPackageUtf16(bytes);
 }
 
 const toUint8Array = (data: ArrayBuffer | Uint8Array): Uint8Array =>
@@ -80,6 +76,14 @@ export class InvalidPasswordError extends Error {
   constructor(message = 'Invalid password') {
     super(message);
     this.name = 'InvalidPasswordError';
+  }
+}
+
+/** 加密文件已损坏或被篡改（完整性校验未通过 / 数据流截断） */
+export class CorruptedEncryptedFileError extends Error {
+  constructor(message = 'Encrypted file is corrupted') {
+    super(message);
+    this.name = 'CorruptedEncryptedFileError';
   }
 }
 
@@ -135,6 +139,9 @@ async function decryptViaOoxmlFallback(input: Uint8Array, password: string): Pro
     const code = (err as { code?: string } | null)?.code;
     const name = (err as { name?: string } | null)?.name;
     const message = err instanceof Error ? err.message : String(err);
+    if (code === 'invalidPassword' && /corrupt/i.test(message)) {
+      throw new CorruptedEncryptedFileError(message);
+    }
     if (code === 'invalidPassword' || /password/i.test(message)) {
       throw new InvalidPasswordError(message);
     }
@@ -158,6 +165,9 @@ async function decryptViaOoxmlFallback(input: Uint8Array, password: string): Pro
  * @returns 解密后的 OOXML zip
  */
 export async function decryptOoxmlPackage(data: ArrayBuffer | Uint8Array, password: string): Promise<ArrayBuffer> {
+  if (!password || !password.trim()) {
+    throw new InvalidPasswordError('Invalid password');
+  }
   const input = toUint8Array(data);
   const agile = await loadAgileVerifier();
   const streams = agile.extractOleStreams(input, ['EncryptionInfo', 'EncryptedPackage']);
@@ -176,6 +186,7 @@ export async function decryptOoxmlPackage(data: ArrayBuffer | Uint8Array, passwo
     } catch (err) {
       if (err instanceof agile.AgileDecryptError) {
         if (err.code === 'invalidPassword') throw new InvalidPasswordError(err.message);
+        if (err.code === 'corrupted') throw new CorruptedEncryptedFileError(err.message);
         throw new UnsupportedEncryptionError(err.message);
       }
       throw err instanceof Error ? err : new Error(String(err));
@@ -196,8 +207,12 @@ export async function decryptOoxmlPackage(data: ArrayBuffer | Uint8Array, passwo
  * - 加密且密码错误 / 空密码：返回 `false`
  * - 加密算法不受支持或缺依赖：抛出对应错误（`UnsupportedEncryptionError` / `MissingDependencyError`）
  *
+ * 注意：对 Agile 加密文档本函数仅快速校验 `EncryptionInfo` 中的 Verifier，不会解密或校验正文；
+ * 因此返回 `true` 并不保证加密包正文完整未损坏。`YFilePreview` 在后续整包解密阶段若检测到完整性校验失败
+ * （{@link CorruptedEncryptedFileError}），会向用户展示文件已损坏或被篡改的提示。
+ *
  * @param data - 文件字节
- * @param password - 待校验的打开密码
+ * @param password - 待校验的打开密码（保留首尾空格；纯空白视为未输入并返回 `false`）
  * @returns 密码是否可用
  *
  * @example
@@ -212,11 +227,10 @@ export async function decryptOoxmlPackage(data: ArrayBuffer | Uint8Array, passwo
 export async function verifyOfficeFilePassword(data: ArrayBuffer | Uint8Array, password: string): Promise<boolean> {
   const bytes = toUint8Array(data);
   if (!sniffOleEncrypted(bytes)) return true;
-  const trimmed = password.trim();
-  if (!trimmed) return false;
+  if (!password || !password.trim()) return false;
 
   const fingerprint = fingerprintEncryptedFile(bytes);
-  if (getCachedPassword(fingerprint) === trimmed) {
+  if (getCachedPassword(fingerprint) === password) {
     return true;
   }
 
@@ -226,9 +240,9 @@ export async function verifyOfficeFilePassword(data: ArrayBuffer | Uint8Array, p
     const parsed = agile.parseAgileEncryptionInfo(encInfo);
     if (parsed.kind === 'agile') {
       // 1. 优先轻量验证：仅读取 EncryptionInfo 流，在 Web Worker 中校验 Verifier（支持 HTTP & HTTPS，不碰正文，主线程零卡顿）
-      const valid = await agile.verifyAgilePasswordWithWorker(parsed.info.passwordKey, trimmed);
+      const valid = await agile.verifyAgilePasswordWithWorker(parsed.info.passwordKey, password);
       if (valid) {
-        setCachedPassword(fingerprint, trimmed);
+        setCachedPassword(fingerprint, password);
       }
       return valid;
     }
@@ -238,8 +252,8 @@ export async function verifyOfficeFilePassword(data: ArrayBuffer | Uint8Array, p
 
   // 2. 兜底：若 OLE 提取失败，走完整解密兜底以保持错误契约一致
   try {
-    await decryptOoxmlPackage(bytes, trimmed);
-    setCachedPassword(fingerprint, trimmed);
+    await decryptOoxmlPackage(bytes, password);
+    setCachedPassword(fingerprint, password);
     return true;
   } catch (err) {
     if (err instanceof InvalidPasswordError) return false;

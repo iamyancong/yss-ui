@@ -30,8 +30,18 @@ import type {
   FileSource,
 } from '../types';
 import { detectFileType } from '../utils/detect';
-import { decryptOoxmlPackage, InvalidPasswordError, UnsupportedEncryptionError } from '../utils/office-crypto';
-import { fingerprintEncryptedFile, getCachedPassword, setCachedPassword } from '../utils/password-cache';
+import {
+  CorruptedEncryptedFileError,
+  decryptOoxmlPackage,
+  InvalidPasswordError,
+  UnsupportedEncryptionError,
+} from '../utils/office-crypto';
+import {
+  deletePasswordCache,
+  fingerprintEncryptedFile,
+  getCachedPassword,
+  setCachedPassword,
+} from '../utils/password-cache';
 import { observeResize } from '../utils/resize';
 import { downloadFile, loadFileData, saveBlob } from './useFileData';
 
@@ -56,6 +66,10 @@ interface RenderSession {
   instance: PreviewRendererInstance | null;
 }
 
+function hasPassword(password: unknown): password is string {
+  return typeof password === 'string' && password.trim().length > 0;
+}
+
 function disposeSession(session: RenderSession): void {
   session.controller.abort();
   try {
@@ -73,6 +87,10 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
 
   const status = ref<FilePreviewStatus>('idle');
   const error = ref<Error | null>(null);
+  /** 错误是否来自业务可控文案（FileLoadError、业务 loader、自定义渲染器） */
+  const errorUserFacing = ref(false);
+  /** 记录由业务 FileSourceLoader 或自定义渲染器抛出的错误实例 */
+  const userFacingErrors = new WeakSet<Error>();
   /** 不支持时识别出的类型或后缀 */
   const unsupportedType = ref('');
   /** 内容不符时声明的类型 */
@@ -145,6 +163,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
     const isStale = () => current !== session || session.controller.signal.aborted;
 
     error.value = null;
+    errorUserFacing.value = false;
     largeFile.value = null;
     pendingContinue = null;
     pendingEncrypted = null;
@@ -209,9 +228,9 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
         };
 
         // 业务传入 password，或会话缓存命中：保持 loading 直接解锁，不闪密码框
-        const propPassword = props.password?.trim() || '';
-        const cachedPassword =
-          !propPassword && props.rememberPassword !== false ? getCachedPassword(fingerprint)?.trim() || '' : '';
+        const propPassword = hasPassword(props.password) ? props.password : '';
+        const rawCached = !propPassword && props.rememberPassword !== false ? getCachedPassword(fingerprint) : undefined;
+        const cachedPassword = hasPassword(rawCached) ? rawCached : '';
         const autoPassword = propPassword || cachedPassword;
         if (autoPassword) {
           const ok = await unlockWithPassword(autoPassword, {
@@ -221,8 +240,8 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
           if (ok || isStale()) return;
           // 缺依赖等已切到终态时不要再盖成密码框
           if (status.value !== 'loading' || !pendingEncrypted) return;
-          // 传入的密码错误：落到输入态并提示；缓存失效则静默提示输入
-          if (propPassword) passwordError.value = t('passwordWrong');
+          // 传入的密码错误：落到输入态并提示（保留已写入的不支持加密等明确错误）；缓存失效则静默提示输入
+          if (propPassword && !passwordError.value) passwordError.value = t('passwordWrong');
         }
 
         status.value = 'password-required';
@@ -266,14 +285,59 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
     const fileType = (detectedTypeValue ?? customType) as string;
     detectedType.value = fileType;
 
-    const renderer = await getRenderer(fileType);
+    const markUserFacing = (err: unknown): never => {
+      const wrapped = err instanceof Error ? err : new Error(String(err));
+      userFacingErrors.add(wrapped);
+      throw wrapped;
+    };
+
+    const wrapCustomRenderer = (target: PreviewRenderer): PreviewRenderer => ({
+      ...target,
+      ...(target.preflight
+        ? {
+            preflight: async (data, ctx) => {
+              try {
+                return await target.preflight!(data, ctx);
+              } catch (err) {
+                return markUserFacing(err);
+              }
+            },
+          }
+        : {}),
+      create() {
+        let instance: PreviewRendererInstance;
+        try {
+          instance = target.create();
+        } catch (err) {
+          return markUserFacing(err);
+        }
+        return {
+          render: async (container, data, ctx) => {
+            try {
+              return await instance.render(container, data, ctx);
+            } catch (err) {
+              return markUserFacing(err);
+            }
+          },
+          destroy: instance.destroy ? () => instance.destroy!() : undefined,
+          resize: instance.resize ? () => instance.resize!() : undefined,
+          get zoom() {
+            return instance.zoom;
+          },
+        };
+      },
+    });
+
+    const isCustom = hasCustomRenderer(fileType);
+    const rawRenderer = await getRenderer(fileType);
     if (isStale()) return;
-    if (!renderer) {
+    if (!rawRenderer) {
       unsupportedType.value = fileType;
       status.value = 'unsupported';
       emit('unsupported', fileType);
       return;
     }
+    const renderer = isCustom ? wrapCustomRenderer(rawRenderer) : rawRenderer;
 
     const verdict = await preflightOf(renderer, result.buffer, result.fileName, fileType, session.controller.signal);
     if (isStale()) return;
@@ -311,8 +375,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
     const session = pending.session;
     if (current !== session || session.controller.signal.aborted) return false;
 
-    const trimmed = password.trim();
-    if (!trimmed) {
+    if (!hasPassword(password)) {
       if (!options?.fromCache) passwordError.value = t('passwordWrong');
       return false;
     }
@@ -320,7 +383,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
     passwordError.value = '';
     passwordUnlocking.value = true;
     try {
-      const unlocked = await decryptOoxmlPackage(pending.buffer, trimmed);
+      const unlocked = await decryptOoxmlPackage(pending.buffer, password);
       if (current !== session || session.controller.signal.aborted) return false;
 
       // 解密后按明文内容再识别（无后缀时依赖 zip 嗅探）
@@ -340,7 +403,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
       }
 
       if (props.rememberPassword !== false) {
-        setCachedPassword(pending.fingerprint, trimmed);
+        setCachedPassword(pending.fingerprint, password);
       }
 
       pendingEncrypted = null;
@@ -363,6 +426,11 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
         if (!options?.fromCache) passwordError.value = t('passwordWrong');
         return false;
       }
+      if (err instanceof CorruptedEncryptedFileError) {
+        deletePasswordCache(pending.fingerprint);
+        passwordError.value = t('passwordCorrupted');
+        return false;
+      }
       if (err instanceof UnsupportedEncryptionError) {
         passwordError.value = t('passwordUnsupported');
         return false;
@@ -372,6 +440,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
         fail(session, err);
         return false;
       }
+      pendingEncrypted = null;
       fail(session, err);
       return false;
     } finally {
@@ -408,7 +477,20 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
       }, ms);
     });
     try {
-      const loading = loadFileData(props.source, {
+      const rawSource = props.source;
+      const sourceToLoad: FileSource =
+        typeof rawSource === 'function'
+          ? async ctx => {
+              try {
+                return await rawSource(ctx);
+              } catch (err) {
+                const wrapped = err instanceof Error ? err : new Error(String(err));
+                userFacingErrors.add(wrapped);
+                throw wrapped;
+              }
+            }
+          : rawSource;
+      const loading = loadFileData(sourceToLoad, {
         fileName: props.fileName,
         maxSize: resolveMaxSize(props.maxSize),
         signal: controller.signal,
@@ -454,6 +536,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
       status.value = 'missing-dependency';
     } else {
       error.value = wrapped;
+      errorUserFacing.value = wrapped instanceof FileLoadError || userFacingErrors.has(wrapped);
       status.value = 'error';
     }
     emit('error', wrapped);
@@ -565,6 +648,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
       if (current === session) {
         const err = new FileLoadError(t('loadTimeout', { seconds: Math.round(ms / 1000) }));
         error.value = err;
+        errorUserFacing.value = true;
         status.value = 'error';
         emit('error', err);
       }
@@ -667,8 +751,8 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
         next.every((v, i) => i === next.length - 1 || Object.is(v, prev[i])) &&
         !Object.is(next[next.length - 1], prev[prev.length - 1])
       ) {
-        const autoPassword = typeof next[next.length - 1] === 'string' ? String(next[next.length - 1]).trim() : '';
-        if (autoPassword) void unlockWithPassword(autoPassword);
+        const nextPassword = next[next.length - 1];
+        if (hasPassword(nextPassword)) void unlockWithPassword(nextPassword);
         return;
       }
       void render();
@@ -708,6 +792,7 @@ export function useFileRenderer({ props, emit, containerRef, t, locale, zoomCont
   return {
     status,
     error,
+    errorUserFacing,
     progress,
     parseProgress,
     unsupportedType,

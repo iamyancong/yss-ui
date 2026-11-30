@@ -27,6 +27,7 @@ import {
   IMAGE_PREVIEW_PIXELS,
   IMAGE_ZOOM_STEP,
 } from '../constant';
+import { FileLoadError } from '../errors';
 import type { ImageFileType } from '../types';
 import { readImageSize } from '../shared/image-size';
 import { createNoticeBar } from './notice-bar';
@@ -83,7 +84,7 @@ function loadImage(img: HTMLImageElement, src: string, signal: AbortSignal, fail
     };
     img.onerror = () => {
       signal.removeEventListener('abort', onAbort);
-      reject(new Error(failText));
+      reject(new FileLoadError(failText));
     };
     img.src = src;
   });

@@ -25,6 +25,7 @@ import {
   resolveMaxSize,
   SUPPORTED_FILE_TYPES,
 } from './constant';
+import { FileLoadError } from './errors';
 import { useFileRenderer } from './hooks/useFileRenderer';
 import { FILE_PREVIEW_ZOOM_HOST, usePreviewZoom } from './hooks/usePreviewZoom';
 import { getCustomRendererTypes } from './renderers/registry';
@@ -71,6 +72,7 @@ const passwordVisible = ref(false);
 const {
   status,
   error,
+  errorUserFacing,
   progress,
   parseProgress,
   unsupportedType,
@@ -182,6 +184,10 @@ const unsupportedDescText = computed(() => {
   if (LEGACY_OFFICE_TYPES.includes(type)) return t('legacyDesc', { type: unsupportedType.value });
   return t('unsupportedDesc', { types: supportedTypesText.value });
 });
+
+const errorDescText = computed(() =>
+  errorUserFacing.value || error.value instanceof FileLoadError ? error.value?.message ?? '' : t('errorDesc')
+);
 
 interface Notice {
   icon: Component;
@@ -461,7 +467,9 @@ defineExpose<FilePreviewExpose>({
         <slot name="error" :error="error" :retry="render" :download="download">
           <CloseCircleOutlined class="yss-file-preview__icon yss-file-preview__icon--error" aria-hidden="true" />
           <div class="yss-file-preview__title">{{ t('errorTitle') }}</div>
-          <div class="yss-file-preview__desc">{{ error?.message }}</div>
+          <div class="yss-file-preview__desc" :title="error?.message" :data-error-message="error?.message">
+            {{ errorDescText }}
+          </div>
           <div class="yss-file-preview__actions">
             <Button @click="render">{{ t('retry') }}</Button>
             <Button v-if="showDownload" type="primary" @click="download">{{ t('download') }}</Button>

@@ -46,6 +46,15 @@ export function setCachedPassword(fingerprint: string, password: string): void {
   passwordByFingerprint.set(fingerprint, password);
 }
 
+/**
+ * 删除指定指纹的会话缓存密码。
+ * @param fingerprint - 文件指纹
+ */
+export function deletePasswordCache(fingerprint: string): void {
+  if (!fingerprint) return;
+  passwordByFingerprint.delete(fingerprint);
+}
+
 /** 清空本页全部已缓存的打开密码 */
 export function clearPasswordCache(): void {
   passwordByFingerprint.clear();

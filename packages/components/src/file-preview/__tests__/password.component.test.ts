@@ -1,9 +1,16 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { ConfigProvider } from 'ant-design-vue';
+import { decryptWorkbook, encryptWorkbook } from 'ooxml-encryption';
 import { defineComponent, h } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FilePreview from '../index.vue';
-import { clearPasswordCache } from '../utils/password-cache';
+import { extractOleStreams } from '../utils/agile-verifier';
+import {
+  clearPasswordCache,
+  fingerprintEncryptedFile,
+  getCachedPassword,
+  setCachedPassword,
+} from '../utils/password-cache';
 import { loadFixture } from './helpers';
 
 vi.mock('../renderers/registry', async () => {
@@ -230,5 +237,145 @@ describe('YFilePreview 加密文档密码', { timeout: 25_000 }, () => {
     } finally {
       vi.stubGlobal('crypto', originalCrypto);
     }
+  });
+
+  it('传入 password 遇到不支持的加密方式时保留「暂不支持」提示，不被覆写成「密码错误」', async () => {
+    const raw = new Uint8Array(loadFixture('xlsx-encrypted.xlsx'));
+    const header = Uint8Array.from([4, 0, 4, 0, 0x40, 0, 0, 0]);
+    const offset = raw.findIndex((_, i) => header.every((b, idx) => raw[i + idx] === b));
+    expect(offset).toBeGreaterThan(-1);
+    const legacy = new Uint8Array(raw);
+    legacy[offset] = 3;
+    legacy[offset + 2] = 2;
+
+    const wrapper = mount(FilePreview, {
+      props: {
+        source: legacy.buffer,
+        fileName: 'legacy-encrypted.xlsx',
+        password: 'yss-test',
+      },
+    });
+    await vi.waitFor(
+      () => {
+        expect(wrapper.classes()).toContain('yss-file-preview--password-required');
+      },
+      { timeout: 10_000 }
+    );
+    expect(wrapper.text()).toContain('暂不支持在浏览器中解密');
+    expect(wrapper.text()).not.toContain('密码错误');
+    wrapper.unmount();
+  });
+
+  it('文件完整性校验失败时显示损坏提示、保持 password-required 并清除对应指纹缓存', async () => {
+    const raw = new Uint8Array(loadFixture('xlsx-encrypted.xlsx'));
+    const encPkg = extractOleStreams(raw, ['EncryptedPackage'])!.get('EncryptedPackage')!;
+    const needle = encPkg.subarray(8, 24);
+    const offset = raw.findIndex((_, i) => needle.every((b, idx) => raw[i + idx] === b));
+    expect(offset).toBeGreaterThan(-1);
+    const tampered = new Uint8Array(raw);
+    tampered[offset]! ^= 0x01;
+
+    // 1. 手动提交正确密码时提示损坏，保持 password-required 且仍可下载原始文件
+    const customDownload = vi.fn();
+    const manual = mount(FilePreview, {
+      props: {
+        source: tampered.buffer,
+        fileName: 'tampered.xlsx',
+        customDownload,
+      },
+    });
+    await flushPromises();
+    expect(manual.classes()).toContain('yss-file-preview--password-required');
+    const exposed = manual.vm as unknown as {
+      submitPassword: (password: string) => Promise<boolean>;
+      download: () => Promise<void>;
+    };
+    expect(await exposed.submitPassword('yss-test')).toBe(false);
+    await flushPromises();
+    expect(manual.classes()).toContain('yss-file-preview--password-required');
+    expect(manual.text()).toContain('文件已损坏或被篡改，完整性校验未通过');
+    expect(manual.text()).not.toContain('密码错误');
+    await exposed.download();
+    expect(customDownload).toHaveBeenCalledTimes(1);
+    expect(new Uint8Array(customDownload.mock.calls[0]![0].data)).toEqual(tampered);
+    manual.unmount();
+
+    // 2. 传入 password 自动解锁失败时保留损坏提示，不被覆写成「密码错误」
+    const autoProp = mount(FilePreview, {
+      props: {
+        source: tampered.buffer,
+        fileName: 'tampered.xlsx',
+        password: 'yss-test',
+      },
+    });
+    await vi.waitFor(
+      () => {
+        expect(autoProp.classes()).toContain('yss-file-preview--password-required');
+      },
+      { timeout: 10_000 }
+    );
+    expect(autoProp.text()).toContain('文件已损坏或被篡改，完整性校验未通过');
+    expect(autoProp.text()).not.toContain('密码错误');
+    autoProp.unmount();
+
+    // 3. 来自会话缓存（fromCache）自动解锁触发损坏时同样展示损坏提示，并删除该指纹缓存
+    const fp = fingerprintEncryptedFile(tampered.buffer, 'tampered.xlsx');
+    setCachedPassword(fp, 'yss-test');
+    expect(getCachedPassword(fp)).toBe('yss-test');
+
+    const cached = mount(FilePreview, {
+      props: {
+        source: tampered.buffer,
+        fileName: 'tampered.xlsx',
+      },
+    });
+    await vi.waitFor(
+      () => {
+        expect(cached.classes()).toContain('yss-file-preview--password-required');
+      },
+      { timeout: 10_000 }
+    );
+    expect(cached.text()).toContain('文件已损坏或被篡改，完整性校验未通过');
+    expect(getCachedPassword(fp)).toBeUndefined();
+    cached.unmount();
+  });
+
+  it('保留密码首尾空格：传入带空格 password 可直接解锁，纯空白视为未输入', async () => {
+    const plain = await decryptWorkbook(new Uint8Array(loadFixture('xlsx-encrypted.xlsx')), 'yss-test');
+    const spaced = await encryptWorkbook(plain, ' yss-test ');
+    const spacedBuf = spaced.buffer.slice(spaced.byteOffset, spaced.byteOffset + spaced.byteLength) as ArrayBuffer;
+
+    const ready = mount(FilePreview, {
+      props: {
+        source: spacedBuf,
+        fileName: 'spaced.xlsx',
+        password: ' yss-test ',
+      },
+    });
+    await vi.waitFor(
+      () => {
+        expect(ready.classes()).toContain('yss-file-preview--ready');
+      },
+      { timeout: 15_000 }
+    );
+    ready.unmount();
+
+    clearPasswordCache();
+    const blankProp = mount(FilePreview, {
+      props: {
+        source: spacedBuf,
+        fileName: 'spaced.xlsx',
+        password: '   ',
+      },
+    });
+    await flushPromises();
+    expect(blankProp.classes()).toContain('yss-file-preview--password-required');
+    expect(blankProp.text()).not.toContain('密码错误');
+
+    const exposed = blankProp.vm as unknown as { submitPassword: (password: string) => Promise<boolean> };
+    expect(await exposed.submitPassword('   ')).toBe(false);
+    await flushPromises();
+    expect(blankProp.text()).toContain('密码错误');
+    blankProp.unmount();
   });
 });

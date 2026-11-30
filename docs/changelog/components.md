@@ -10,6 +10,20 @@ toc: content
 
 YSS UI 组件库（`@yss-ui/components`）的版本更新记录。
 
+## v1.12.3
+
+`2026-11-30`
+
+### 🐛 Bug Fixes
+
+- **YFilePreview 加密包完整性校验独立错误提示**：新增 `CorruptedEncryptedFileError` 与多语言文案 `passwordCorrupted`，在 `EncryptedPackage` HMAC 完整性校验失败、流过短或负载截断时不再误报「密码错误」；保持密码输入态以便下载原始文件，并自动清除对应文件指纹的会话密码缓存。
+- **YFilePreview 保留加密文档密码首尾空格**：`verifyOfficeFilePassword`、`useFileRenderer` 与组件参数/缓存链路不再对非空密码执行 `.trim()`，确保前后带空格的真实 Office 密码校验、解密与缓存一致（空白字符串仍按未输入处理）。
+- **YFilePreview 通用错误兜底本地化**：内置渲染、解密及内部链路产生的未预期异常不再向界面直接暴露原始英文错误信息，统一展示本地化兜底提示 `errorDesc`（同时将原始 `error.message` 保留在 `title` 与 `data-error-message` 属性中供排查）；业务 `FileSourceLoader`、自定义渲染器抛出的异常与 `FileLoadError` 仍按原错误文案展示，图片加载失败改为抛出 `FileLoadError`。
+- **YFilePreview OLE 流名大小写不敏感匹配**：`extractOleStreams` 与 `sniffOleEncrypted` 按 MS-CFB 规范对目录流名进行大小写不敏感匹配，兼容 `encryptioninfo` / `ENCRYPTEDPACKAGE` 等大小写变体。
+- **YFilePreview Worker 超时调度与安全上限加固**：当存在在途整包解密任务时，验密 `15s` 超时仅将该验密任务回退主线程执行，不再终止 Worker 打断长耗时解密；完善 `spinCount` 上限（`10,000,000`）校验及 Worker 静默失联超时（验密 `15s` / 解密 `60s`）自动回退主线程机制。
+
+---
+
 ## v1.12.2
 
 `2026-11-24`

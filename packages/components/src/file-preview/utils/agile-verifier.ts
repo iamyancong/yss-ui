@@ -60,13 +60,19 @@ export async function verifyAgilePassword(encInfoBytes: Uint8Array, password: st
   return verifyAgileKey(key, password);
 }
 
-// --- 按需加载 Web Worker 调度（非加密文件 0 字节开销；异常自动平滑降级主线程） ---
+// --- 按需加载 Web Worker 调度（非加密文件 0 字节开销；异常或失联超时自动平滑降级主线程） ---
+
+/** Worker 验密防御性超时（正常耗时数十毫秒；仅防极端环境下 Worker 静默失联） */
+const WORKER_VERIFY_TIMEOUT_MS = 15_000;
+/** Worker 整包解密防御性超时（留足大文件低端机冗余，仅防 Worker 静默挂死导致 Promise 悬空） */
+const WORKER_DECRYPT_TIMEOUT_MS = 60_000;
 
 type PendingTask =
   | {
       kind: 'verify';
       key: AgilePasswordKey;
       password: string;
+      timer: ReturnType<typeof setTimeout>;
       resolve: (valid: boolean) => void;
       reject: (err: unknown) => void;
     }
@@ -74,6 +80,7 @@ type PendingTask =
       kind: 'decrypt';
       originalBytes: Uint8Array;
       password: string;
+      timer: ReturnType<typeof setTimeout>;
       resolve: (buffer: ArrayBuffer) => void;
       reject: (err: unknown) => void;
     };
@@ -109,6 +116,7 @@ function flushPendingToMainThread(): void {
   const tasks = Array.from(pendingMap.values());
   pendingMap.clear();
   for (const task of tasks) {
+    clearTimeout(task.timer);
     if (task.kind === 'verify') {
       verifyAgileKey(task.key, task.password).then(task.resolve, task.reject);
     } else {
@@ -133,6 +141,7 @@ async function getCryptoWorker(): Promise<Worker | null> {
           const { id, ok, valid, buffer, errorCode, error } = event.data;
           const task = pendingMap.get(id);
           if (!task) return;
+          clearTimeout(task.timer);
           pendingMap.delete(id);
 
           if (task.kind === 'verify') {
@@ -181,11 +190,25 @@ export async function verifyAgilePasswordWithWorker(key: AgilePasswordKey, passw
   }
   const id = ++reqSequence;
   return new Promise<boolean>((resolve, reject) => {
-    pendingMap.set(id, { kind: 'verify', key, password, resolve, reject });
+    const timer = setTimeout(() => {
+      const task = pendingMap.get(id);
+      if (!task || task.kind !== 'verify') return;
+      clearTimeout(task.timer);
+      const hasPendingDecrypt = Array.from(pendingMap.values()).some(item => item.kind === 'decrypt');
+      if (hasPendingDecrypt) {
+        // 有在途整包解密任务时不终止 Worker，仅把当前超时验密回退主线程；Worker 若稍后回包由 !task 守卫忽略
+        pendingMap.delete(id);
+        verifyAgileKey(task.key, task.password).then(task.resolve, task.reject);
+        return;
+      }
+      flushPendingToMainThread();
+    }, WORKER_VERIFY_TIMEOUT_MS);
+    pendingMap.set(id, { kind: 'verify', key, password, timer, resolve, reject });
     try {
       const msg: OfficeCryptoWorkerRequest = { id, type: 'verify', key, password };
       worker.postMessage(msg);
     } catch {
+      clearTimeout(timer);
       pendingMap.delete(id);
       verifyAgileKey(key, password).then(resolve, reject);
     }
@@ -212,7 +235,11 @@ export async function decryptAgileWithWorker(
   }
   const id = ++reqSequence;
   return new Promise<ArrayBuffer>((resolve, reject) => {
-    pendingMap.set(id, { kind: 'decrypt', originalBytes, password, resolve, reject });
+    const timer = setTimeout(() => {
+      if (!pendingMap.has(id)) return;
+      flushPendingToMainThread();
+    }, WORKER_DECRYPT_TIMEOUT_MS);
+    pendingMap.set(id, { kind: 'decrypt', originalBytes, password, timer, resolve, reject });
     try {
       const msg: OfficeCryptoWorkerRequest = {
         id,
@@ -235,6 +262,7 @@ export async function decryptAgileWithWorker(
       }
       worker.postMessage(msg, transfers);
     } catch {
+      clearTimeout(timer);
       pendingMap.delete(id);
       runDecryptOnMainThread(originalBytes, password).then(resolve, reject);
     }

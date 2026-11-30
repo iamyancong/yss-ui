@@ -139,6 +139,7 @@ describe('懒加载来源 FileSourceLoader', () => {
     expect(toRaw(ctx.file)).toBe(files[0]);
     expect(ctx.index).toBe(0);
     expect(document.body.textContent).toContain('无权限');
+    expect(document.querySelector('.yss-file-preview__desc')?.getAttribute('data-error-message')).toBe('无权限');
     press('ArrowRight');
     await vi.waitFor(() => expect(document.querySelector('.yss-file-preview--oversize')).not.toBeNull());
     wrapper.unmount();

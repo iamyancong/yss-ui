@@ -12,6 +12,8 @@ import { HASH_META, hashSync, hmacSync, spinHashAgile, type AgileHashAlgorithm }
 
 const AGILE_PACKAGE_SEGMENT_SIZE = 4096;
 const WEBCRYPTO_HMAC_THRESHOLD = 256 * 1024;
+/** Agile PBKDF 迭代次数安全上限（Office 默认 100,000；防止恶意构造超大值导致线程卡死） */
+const MAX_AGILE_SPIN_COUNT = 10_000_000;
 
 const BLOCK_KEYS = {
   encryptedVerifierHashInput: Uint8Array.from([0xfe, 0xa7, 0xd2, 0x76, 0x3b, 0x4b, 0x9e, 0x79]),
@@ -59,7 +61,7 @@ export interface AgileEncryptionInfo {
 export type AgileParseResult = { kind: 'agile'; info: AgileEncryptionInfo } | { kind: 'unsupported'; reason: string };
 
 /** 解密失败错误码（便于在 Worker 边界无损回传错误语义） */
-export type AgileDecryptErrorCode = 'invalidPassword' | 'unsupportedEncryption';
+export type AgileDecryptErrorCode = 'invalidPassword' | 'corrupted' | 'unsupportedEncryption';
 
 /** Agile 内部结构化错误 */
 export class AgileDecryptError extends Error {
@@ -276,7 +278,7 @@ export function extractOleStreams(input: Uint8Array, streamNames: readonly strin
         root = { startSector, size };
       } else if (type === 2) {
         const name = utf16leDecode(dirBytes.subarray(o, o + nameLen - 2));
-        entries.set(name, { type, startSector, size });
+        entries.set(name.toUpperCase(), { type, startSector, size });
       }
     }
 
@@ -322,7 +324,7 @@ export function extractOleStreams(input: Uint8Array, streamNames: readonly strin
 
     const result = new Map<string, Uint8Array>();
     for (const name of streamNames) {
-      const target = entries.get(name);
+      const target = entries.get(name.toUpperCase());
       if (!target) return null;
       const bytes =
         target.size < miniStreamCutoff && root
@@ -425,8 +427,8 @@ export function parseAgileEncryptionInfo(encInfo: Uint8Array): AgileParseResult 
   }
 
   const spinCount = Number(pwdAttrs.get('spinCount'));
-  if (!Number.isInteger(spinCount) || spinCount < 0) {
-    return { kind: 'unsupported', reason: 'Invalid Agile spinCount' };
+  if (!Number.isInteger(spinCount) || spinCount < 0 || spinCount > MAX_AGILE_SPIN_COUNT) {
+    return { kind: 'unsupported', reason: 'Invalid or unsupported Agile spinCount' };
   }
 
   const hmacKeyB64 = integrityAttrs.get('encryptedHmacKey');
@@ -576,7 +578,7 @@ async function computePackageHmac(
 /**
  * 解密已提取出的 `EncryptionInfo` 与 `EncryptedPackage` 流，返回明文 OOXML zip 包（独立 ArrayBuffer）。
  *
- * @throws {AgileDecryptError} 密码错误/文件损坏（`invalidPassword`）或加密参数不受支持（`unsupportedEncryption`）
+ * @throws {AgileDecryptError} 密码错误（`invalidPassword`）、文件损坏或篡改（`corrupted`）或加密参数不受支持（`unsupportedEncryption`）
  */
 export async function decryptAgileStreams(
   encryptionInfo: Uint8Array,
@@ -661,12 +663,12 @@ export async function decryptAgileStreams(
 
   const actualHmac = await computePackageHmac(dataHashAlg, hmacKey, encryptedPackage);
   if (!constantTimeEqual(expectedHmac, actualHmac.subarray(0, keyData.hashSize))) {
-    throw new AgileDecryptError('invalidPassword', 'Invalid workbook password or corrupted encrypted package');
+    throw new AgileDecryptError('corrupted', 'Encrypted package integrity check failed (corrupted)');
   }
 
   // 4. 4KB 分段原地解密写入预分配输出缓冲（零二次拼接拷贝）
   if (encryptedPackage.length < 8) {
-    throw new AgileDecryptError('invalidPassword', 'EncryptedPackage stream is too short');
+    throw new AgileDecryptError('corrupted', 'EncryptedPackage stream is too short');
   }
   const originalSize = readUInt64LE(encryptedPackage, 0);
   if (!Number.isSafeInteger(originalSize) || originalSize < 0) {
@@ -683,7 +685,7 @@ export async function decryptAgileStreams(
     const plainLength = Math.min(AGILE_PACKAGE_SEGMENT_SIZE, originalSize - plainOffset);
     const encryptedLength = Math.ceil(plainLength / keyData.blockSize) * keyData.blockSize;
     if (encryptedOffset + encryptedLength > encryptedPackage.length) {
-      throw new AgileDecryptError('invalidPassword', 'EncryptedPackage payload is truncated');
+      throw new AgileDecryptError('corrupted', 'EncryptedPackage payload is truncated');
     }
 
     writeUInt32LE(blockIndexBytes, 0, blockIndex);
