@@ -12,6 +12,17 @@ YSS UI Hooks 库（`@yss-ui/hooks`）的版本更新记录。
 
 ---
 
+## v1.3.0
+`2026-11-30`
+
+### ⚠️ 行为变化与升级说明
+
+- **`vue` / `vue-router` 改为 peerDependencies**：`@yss-ui/hooks` 不再把 `vue`、`vue-router` 声明为 `dependencies`，改为 `peerDependencies`（`vue >=3.3.0`、`vue-router ^4.0.0`），由业务项目提供。这样不会再因版本范围不一致在 `node_modules` 中装出第二份 Vue 或 vue-router，避免 `useUrlState` 中 `useRoute()` / `useRouter()` 拿不到业务路由实例的问题。
+- **升级方式**：业务项目已安装 `vue` 3.3+ 与 `vue-router` 4（微应用模板默认满足）时无需任何改动。未安装 `vue-router` 的项目请执行 `pnpm add vue-router@^4`；pnpm 8+ 与 npm 7+ 默认会自动安装缺失的 peer，但仍建议在业务 `package.json` 中显式声明。
+- 根入口会静态引入 `vue-router`（`useUrlState` 依赖），因此 `vue-router` 为必需 peer，不标记为可选。
+
+---
+
 ## v1.2.2
 `2026-11-30`
 

@@ -26,6 +26,12 @@ YSS UI Hooks 库提供了一系列常用的 Vue 3 Composition API Hooks，帮助
 pnpm add @yss-ui/hooks
 ```
 
+`vue` 与 `vue-router` 是 `@yss-ui/hooks` 的 peerDependencies（`vue >=3.3.0`、`vue-router ^4.0.0`），由业务项目自行安装，保证整个应用只有一份 Vue 与路由实例。微应用模板已自带这两个依赖；独立项目请确认已安装：
+
+```bash
+pnpm add vue vue-router
+```
+
 ## 快速开始
 
 ```typescript

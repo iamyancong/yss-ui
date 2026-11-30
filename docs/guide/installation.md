@@ -86,6 +86,7 @@ yarn add @yss-ui/components
 
 ```bash
 # 业务 Hooks 库（useTableHeight、useTreeHeight、useLoading 等）
+# 需要业务项目已安装 vue 与 vue-router 4（peerDependencies）
 pnpm add @yss-ui/hooks
 
 # 通用工具函数库（formatDate、downloadBlob 等）
