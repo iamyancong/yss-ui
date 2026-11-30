@@ -170,13 +170,6 @@
     "theme",
     "dumi"
   ],
-  "lint-staged": {
-    "*.{vue,js,ts,jsx,tsx}": [
-      "bash -c 'if [[ \"$0\" != */packages/skills/*/examples/* ]]; then eslint --fix \"$0\"; fi'"
-    ],
-    "*.{css,less,scss}": ["bash -c 'if [[ \"$0\" != */packages/skills/* ]]; then stylelint --fix \"$0\"; fi'"],
-    "*": "bash -c 'if [ ! -L \"$0\" ]; then prettier --write --ignore-unknown \"$0\"; fi'"
-  },
   "pnpm": {
     "overrides": {
       "typescript": "^5.6.3"
