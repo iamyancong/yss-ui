@@ -15,10 +15,19 @@ export {
   DEFAULT_TEMPLATE_URL,
   DEFAULTS,
   EXIT_CODES,
+  GIT_NETWORK_TIMEOUT_MS,
   SCAFFOLD_TIPS,
 } from './constants.mjs';
 
 export { PlanMismatchError, YssCreateError } from './errors.mjs';
+
+export {
+  hasUrlCredentials,
+  isRedactedUrl,
+  redactUrl,
+  redactUrlsInText,
+  TEMPLATE_CREDENTIAL_WARNING,
+} from './redact.mjs';
 
 export {
   HTTP_PROTOCOLS,
@@ -36,7 +45,14 @@ export { probeFreePort } from './port.mjs';
 
 export { resolveOptions } from './options.mjs';
 
-export { diagnoseGitFailure, getGitErrorDetail, runGit, syncTemplate } from './template.mjs';
+export {
+  diagnoseGitFailure,
+  getGitErrorDetail,
+  getTemplateAccessHint,
+  resolveGitNetworkTimeoutMs,
+  runGit,
+  syncTemplate,
+} from './template.mjs';
 
 export {
   customizeEnvFiles,

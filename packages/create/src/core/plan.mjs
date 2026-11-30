@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { PlanMismatchError, YssCreateError } from './errors.mjs';
 import { resolveOptions } from './options.mjs';
+import { isRedactedUrl, redactUrl } from './redact.mjs';
 import { pathExists } from './validate.mjs';
 
 /** 当前计划文件格式版本。 */
@@ -60,6 +61,9 @@ export const createPlan = (resolved, templateCommit = '') => {
   const options = { ...resolved };
   for (const key of TRANSIENT_OPTION_KEYS) {
     delete options[key];
+  }
+  if (typeof options.templateUrl === 'string' && options.templateUrl) {
+    options.templateUrl = redactUrl(options.templateUrl);
   }
 
   const targetPath = path.resolve(resolved.targetDir, resolved.name || resolved.appName);
@@ -176,6 +180,18 @@ export const verifyPlan = async plan => {
       `计划参数与当前规则解析结果不一致: ${mismatched.join(', ')}`,
       '请使用当前版本的 CLI 重新执行 --plan-out 生成计划文件'
     );
+  }
+
+  if (isRedactedUrl(plan.options.templateUrl)) {
+    const envTemplateUrl = process.env.YSS_FRONTEND_TEMPLATE_URL ? process.env.YSS_FRONTEND_TEMPLATE_URL.trim() : '';
+    if (!envTemplateUrl || isRedactedUrl(envTemplateUrl) || redactUrl(envTemplateUrl) !== plan.options.templateUrl) {
+      throw new PlanMismatchError(
+        '计划文件不保存模板仓库凭据，无法从计划中恢复完整模板地址',
+        '请通过环境变量 YSS_FRONTEND_TEMPLATE_URL 提供与计划一致的完整地址，或改用 Git 凭据管理器 / SSH 方式后重新生成计划',
+        'PLAN_INVALID_OPTIONS'
+      );
+    }
+    resolved.templateUrl = envTemplateUrl;
   }
 
   const targetPath = path.resolve(resolved.targetDir, resolved.name);

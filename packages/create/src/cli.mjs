@@ -12,11 +12,16 @@ import {
   EXIT_CODES,
   finalizeLockfile,
   generate,
+  hasUrlCredentials,
+  isRedactedUrl,
   normalizeSubAppActiveRule,
   parsePlanContent,
   pathExists,
   PlanMismatchError,
+  redactUrl,
+  redactUrlsInText,
   resolveOptions,
+  TEMPLATE_CREDENTIAL_WARNING,
   verifyPlan,
   YssCreateError,
 } from './core/index.mjs';
@@ -264,6 +269,15 @@ const readConfigFile = async sourceFile => {
 };
 
 /**
+ * 生成面向用户/机器展示的配置副本，避免将带凭据的模板地址写入输出或预览表。
+ *
+ * @param {Record<string, any>} resolved 完整解析结果
+ * @returns {Record<string, any>} 脱敏后的配置副本
+ */
+const sanitizeResolvedForOutput = resolved =>
+  resolved && typeof resolved === 'object' ? { ...resolved, templateUrl: redactUrl(resolved.templateUrl) } : resolved;
+
+/**
  * 输出 JSON 结果到 stdout（--json 模式下 stdout 只允许出现这一行），统一附带 cliVersion。
  *
  * @param {Record<string, any>} payload 输出对象
@@ -419,6 +433,12 @@ export const runCli = async (rawArgv = process.argv) => {
       const plan = await readPlanFile(values.apply);
       const { resolved } = await verifyPlan(plan);
 
+      const applyWarnings = [];
+      if (hasUrlCredentials(resolved.templateUrl) && !isRedactedUrl(resolved.templateUrl)) {
+        applyWarnings.push(TEMPLATE_CREDENTIAL_WARNING);
+        logWarnings(applyWarnings);
+      }
+
       log(pc.cyan('🔄 计划校验通过，正在同步模板并生成微应用工程...'));
       const explicitActions = resolveExplicitPostActions(values);
       const result = await generate(resolved, {
@@ -450,7 +470,13 @@ export const runCli = async (rawArgv = process.argv) => {
           normalizeSubAppActiveRule(resolved.activeRule, resolved.name),
         pm: detectedPm,
       });
-      printSuccess(result, nextSteps, result.warnings || [], isJsonMode, '🎉 微应用已按计划成功创建！');
+      printSuccess(
+        result,
+        nextSteps,
+        [...applyWarnings, ...(result.warnings || [])],
+        isJsonMode,
+        '🎉 微应用已按计划成功创建！'
+      );
       return;
     }
 
@@ -519,7 +545,11 @@ export const runCli = async (rawArgv = process.argv) => {
         });
       }
 
-      const confirmed = await confirmCreation(resolvedOptions, sourcesMap, finalTargetPath);
+      if (hasUrlCredentials(resolvedOptions.templateUrl) && !isRedactedUrl(resolvedOptions.templateUrl)) {
+        p.log.warn(pc.yellow(TEMPLATE_CREDENTIAL_WARNING));
+      }
+
+      const confirmed = await confirmCreation(sanitizeResolvedForOutput(resolvedOptions), sourcesMap, finalTargetPath);
       if (!confirmed) {
         p.cancel('已取消创建。');
         process.exit(0);
@@ -560,6 +590,7 @@ export const runCli = async (rawArgv = process.argv) => {
     // 3. --plan-out：只写计划文件，不拉模板、不生成项目，由 --apply 执行
     if (values['plan-out']) {
       const plan = createPlan(resolvedOptions);
+      const safeResolved = sanitizeResolvedForOutput(resolvedOptions);
       const planPath = path.resolve(values['plan-out']);
       await fs.writeFile(planPath, `${JSON.stringify(plan, null, 2)}\n`, 'utf8');
 
@@ -568,16 +599,16 @@ export const runCli = async (rawArgv = process.argv) => {
           ok: true,
           planPath,
           plan,
-          resolved: resolvedOptions,
+          resolved: safeResolved,
           sources: sourcesMap,
           warnings: warningsList,
           targetPath: finalTargetPath,
         });
         return;
       }
-      const registry = await resolvePreviewRegistry(resolvedOptions);
+      const registry = await resolvePreviewRegistry(safeResolved);
       // eslint-disable-next-line no-console
-      console.log(formatPreviewTable(resolvedOptions, sourcesMap, finalTargetPath, { registry }));
+      console.log(formatPreviewTable(safeResolved, sourcesMap, finalTargetPath, { registry }));
       // eslint-disable-next-line no-console
       console.log(pc.green(`\n📄 执行计划已写入: ${planPath}`));
       // eslint-disable-next-line no-console
@@ -587,18 +618,19 @@ export const runCli = async (rawArgv = process.argv) => {
 
     // 4. --dry-run
     if (resolvedOptions.dryRun) {
+      const safeResolved = sanitizeResolvedForOutput(resolvedOptions);
       if (isJsonMode) {
         printJson({
           ok: true,
-          resolved: resolvedOptions,
+          resolved: safeResolved,
           sources: sourcesMap,
           warnings: warningsList,
           targetPath: finalTargetPath,
         });
       } else {
-        const registry = await resolvePreviewRegistry(resolvedOptions);
+        const registry = await resolvePreviewRegistry(safeResolved);
         // eslint-disable-next-line no-console
-        console.log(formatPreviewTable(resolvedOptions, sourcesMap, finalTargetPath, { registry }));
+        console.log(formatPreviewTable(safeResolved, sourcesMap, finalTargetPath, { registry }));
         // eslint-disable-next-line no-console
         console.log(pc.green('\n✅ 参数与路径校验通过，dry-run 模式未执行写盘或网络操作。'));
       }
@@ -679,8 +711,8 @@ export const runCli = async (rawArgv = process.argv) => {
   } catch (error) {
     const exitCode = error instanceof YssCreateError ? error.exitCode : EXIT_CODES.UNKNOWN_ERROR;
     const code = error instanceof YssCreateError ? error.code : 'UNKNOWN_ERROR';
-    const message = error instanceof Error ? error.message : String(error);
-    const hint = error instanceof YssCreateError ? error.hint : '';
+    const message = redactUrlsInText(error instanceof Error ? error.message : String(error));
+    const hint = redactUrlsInText(error instanceof YssCreateError ? error.hint : '');
 
     if (isJsonMode) {
       printJson({ ok: false, code, message, hint });
@@ -694,7 +726,7 @@ export const runCli = async (rawArgv = process.argv) => {
     }
     if (process.env.DEBUG === 'yss-create' && error instanceof Error && error.stack) {
       // eslint-disable-next-line no-console
-      console.error(error.stack);
+      console.error(redactUrlsInText(error.stack));
     }
     process.exitCode = exitCode;
   } finally {

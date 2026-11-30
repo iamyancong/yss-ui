@@ -55,6 +55,12 @@ export const DEFAULT_CACHE_DIR = path.join(os.tmpdir(), DEFAULT_CACHE_DIR_NAME);
 export const DEFAULT_PORT = 8081;
 
 /**
+ * 非交互模式下 Git 网络操作（clone / fetch）默认超时时间（毫秒）。
+ * 可被环境变量 YSS_CREATE_GIT_TIMEOUT_MS 覆盖；交互模式不设硬超时。
+ */
+export const GIT_NETWORK_TIMEOUT_MS = 120_000;
+
+/**
  * 核心默认配置集合（纯常量，不含环境变量；环境变量优先级由 resolveOptions 在运行时处理）。
  */
 export const DEFAULTS = {

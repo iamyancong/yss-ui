@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const cliEntry = path.resolve(__dirname, '../bin/index.mjs');
+const skillEntry = path.resolve(__dirname, '../../skills/yss-create-microapp/scripts/create.mjs');
 const pkg = createRequire(import.meta.url)('../package.json');
 
 /**
@@ -331,5 +332,132 @@ describe('@yss-ui/create CLI E2E 测试', () => {
     const res = await runCliProcess(['test-app', '--name-zh', '测试应用', '--dry-run', '--no-sync-deps']);
     expect(res.code).toBe(0);
     expect(res.stdout).toContain('跳过对齐 (保持模板原样)');
+  });
+
+  it('带凭据的 --template-url 在 --dry-run --json、--plan-out 与 --apply 中均打码且不泄露明文 token', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yss-cli-redact-'));
+    const planFile = path.join(tempDir, 'cred-plan.json');
+    const credUrl = 'https://alice:secret-token-999@git.example.com/fe/tpl.git';
+    const redactedUrl = 'https://***@git.example.com/fe/tpl.git';
+
+    try {
+      // 1. --dry-run --json：stdout 为单行打码 JSON，stderr 含黄色警告且不含 token
+      const dryRun = await runCliProcess([
+        'order-center',
+        '--name-zh',
+        '订单中心',
+        '--target-dir',
+        tempDir,
+        '--template-url',
+        credUrl,
+        '--dry-run',
+        '--json',
+      ]);
+      expect(dryRun.code).toBe(0);
+      expect(dryRun.stdout).not.toContain('secret-token-999');
+      expect(dryRun.stderr).not.toContain('secret-token-999');
+      expect(dryRun.stderr).toContain('模板地址包含账号凭据');
+      const dryPayload = JSON.parse(dryRun.stdout.trim());
+      expect(dryPayload.resolved.templateUrl).toBe(redactedUrl);
+      expect(dryPayload.warnings.some(w => w.includes('模板地址包含账号凭据'))).toBe(true);
+
+      // 2. --plan-out --json：计划文件与 JSON 输出均打码
+      const planOut = await runCliProcess([
+        'order-center',
+        '--name-zh',
+        '订单中心',
+        '--target-dir',
+        tempDir,
+        '--template-url',
+        credUrl,
+        '--plan-out',
+        planFile,
+        '--json',
+      ]);
+      expect(planOut.code).toBe(0);
+      expect(planOut.stdout).not.toContain('secret-token-999');
+      expect(planOut.stderr).not.toContain('secret-token-999');
+      const planJson = await fs.readFile(planFile, 'utf8');
+      expect(planJson).not.toContain('secret-token-999');
+      expect(JSON.parse(planJson).options.templateUrl).toBe(redactedUrl);
+
+      // 3. --apply：无匹配环境变量时退出码 4 (PLAN_INVALID_OPTIONS)
+      const applyNoEnv = await runCliProcess(['--apply', planFile, '--json'], {
+        env: { YSS_FRONTEND_TEMPLATE_URL: '' },
+      });
+      expect(applyNoEnv.code).toBe(4);
+      const applyNoEnvPayload = JSON.parse(applyNoEnv.stdout.trim());
+      expect(applyNoEnvPayload.code).toBe('PLAN_INVALID_OPTIONS');
+      expect(applyNoEnvPayload.message).toContain('凭据');
+
+      const applyMismatchEnv = await runCliProcess(['--apply', planFile, '--json'], {
+        env: { YSS_FRONTEND_TEMPLATE_URL: 'https://alice:tok@other.example.com/fe/tpl.git' },
+      });
+      expect(applyMismatchEnv.code).toBe(4);
+      expect(JSON.parse(applyMismatchEnv.stdout.trim()).code).toBe('PLAN_INVALID_OPTIONS');
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')('skill create.mjs 在仓库地址输出与报错中均对凭据打码', async () => {
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yss-skill-redact-'));
+    const binDir = path.join(tempDir, 'bin');
+    const cacheDir = path.join(os.tmpdir(), `yss-frontend-template-cache-skill-redact-${Date.now()}`);
+    const credUrl = 'https://bob:skill-secret-888@git.example.com/fe/tpl.git';
+
+    try {
+      await fs.mkdir(binDir, { recursive: true });
+      await fs.writeFile(
+        path.join(binDir, 'git'),
+        '#!/bin/sh\necho "fatal: repository \'https://bob:skill-secret-888@git.example.com/fe/tpl.git\' not found" >&2\nexit 128\n',
+        { mode: 0o755 }
+      );
+
+      const res = await new Promise(resolve => {
+        const child = spawn(
+          process.execPath,
+          [
+            skillEntry,
+            '--name',
+            'order-center',
+            '--name-zh',
+            '订单中心',
+            '--target-dir',
+            tempDir,
+            '--template-url',
+            credUrl,
+            '--cache-dir',
+            cacheDir,
+          ],
+          {
+            env: {
+              ...process.env,
+              CI: 'true',
+              PATH: `${binDir}${path.delimiter}${process.env.PATH || ''}`,
+            },
+          }
+        );
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', chunk => {
+          stdout += chunk.toString();
+        });
+        child.stderr.on('data', chunk => {
+          stderr += chunk.toString();
+        });
+        child.on('close', code => resolve({ code, stdout, stderr }));
+      });
+
+      expect(res.code).toBe(5);
+      expect(res.stdout).toContain('仓库地址: https://***@git.example.com/fe/tpl.git');
+      expect(res.stdout).not.toContain('skill-secret-888');
+      expect(res.stderr).not.toContain('skill-secret-888');
+      expect(res.stderr).toContain('https://***@git.example.com/fe/tpl.git');
+      expect(res.stderr).toContain('模板地址包含账号凭据');
+    } finally {
+      await fs.rm(tempDir, { recursive: true, force: true });
+      await fs.rm(cacheDir, { recursive: true, force: true });
+    }
   });
 });

@@ -5,7 +5,7 @@
  * 基于共享核心 core 的薄包装，零第三方外部依赖。
  */
 
-import { generate, pathExists, resolveOptions, YssCreateError } from './core/index.mjs';
+import { generate, pathExists, redactUrl, redactUrlsInText, resolveOptions, YssCreateError } from './core/index.mjs';
 
 /**
  * 解析命令行参数。
@@ -112,7 +112,7 @@ const main = async () => {
   // eslint-disable-next-line no-console
   console.log('🔄 正在同步微应用模板库...');
   // eslint-disable-next-line no-console
-  console.log(`- 仓库地址: ${resolved.templateUrl}`);
+  console.log(`- 仓库地址: ${redactUrl(resolved.templateUrl)}`);
   // eslint-disable-next-line no-console
   console.log(`- 分支: ${resolved.templateBranch}`);
   // eslint-disable-next-line no-console
@@ -138,12 +138,12 @@ const main = async () => {
 };
 
 main().catch(error => {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = redactUrlsInText(error instanceof Error ? error.message : String(error));
   // eslint-disable-next-line no-console
   console.error(`❌ ${message}`);
   if (error instanceof YssCreateError && error.hint) {
     // eslint-disable-next-line no-console
-    console.error(`→ ${error.hint}`);
+    console.error(`→ ${redactUrlsInText(error.hint)}`);
   }
   process.exitCode = error.exitCode || 1;
 });

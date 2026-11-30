@@ -114,4 +114,53 @@ describe('createPlan 与 verifyPlan', () => {
       expect(error.exitCode).toBe(EXIT_CODES.PLAN_MISMATCH);
     }
   });
+
+  it('带凭据的 templateUrl 在计划中打码；verifyPlan 通过匹配的环境变量恢复真实地址，缺失或不匹配抛 PLAN_INVALID_OPTIONS', async () => {
+    const originalEnv = process.env.YSS_FRONTEND_TEMPLATE_URL;
+    const realUrl = 'https://user:super-secret-token@git.example.com/fe/tpl.git';
+    try {
+      delete process.env.YSS_FRONTEND_TEMPLATE_URL;
+      const plan = await buildPlan({ templateUrl: realUrl });
+      const planText = JSON.stringify(plan);
+
+      expect(planText).not.toContain('super-secret-token');
+      expect(planText).not.toContain('user:super-secret-token');
+      expect(plan.options.templateUrl).toBe('https://***@git.example.com/fe/tpl.git');
+      expect(plan.hash).toBe(computePlanHash(plan));
+
+      // 1. 环境变量缺失 → PLAN_INVALID_OPTIONS (退出码 4)
+      const missingErr = await verifyPlan(plan).catch(err => err);
+      expect(missingErr).toBeInstanceOf(PlanMismatchError);
+      expect(missingErr.code).toBe('PLAN_INVALID_OPTIONS');
+      expect(missingErr.exitCode).toBe(EXIT_CODES.PLAN_MISMATCH);
+      expect(missingErr.message).toContain('凭据');
+      expect(missingErr.hint).toContain('YSS_FRONTEND_TEMPLATE_URL');
+
+      // 2. 环境变量不匹配（无凭据或不同仓库）→ PLAN_INVALID_OPTIONS (退出码 4)
+      process.env.YSS_FRONTEND_TEMPLATE_URL = 'https://git.example.com/fe/tpl.git';
+      const noCredErr = await verifyPlan(plan).catch(err => err);
+      expect(noCredErr).toBeInstanceOf(PlanMismatchError);
+      expect(noCredErr.code).toBe('PLAN_INVALID_OPTIONS');
+      expect(noCredErr.exitCode).toBe(EXIT_CODES.PLAN_MISMATCH);
+
+      process.env.YSS_FRONTEND_TEMPLATE_URL = 'https://user:tok@other.example.com/fe/tpl.git';
+      const wrongHostErr = await verifyPlan(plan).catch(err => err);
+      expect(wrongHostErr).toBeInstanceOf(PlanMismatchError);
+      expect(wrongHostErr.code).toBe('PLAN_INVALID_OPTIONS');
+
+      // 3. 环境变量传入仅含打码占位符 ***@ 也不允许通过
+      process.env.YSS_FRONTEND_TEMPLATE_URL = 'https://***@git.example.com/fe/tpl.git';
+      const redactedEnvErr = await verifyPlan(plan).catch(err => err);
+      expect(redactedEnvErr).toBeInstanceOf(PlanMismatchError);
+      expect(redactedEnvErr.code).toBe('PLAN_INVALID_OPTIONS');
+
+      // 4. 环境变量匹配 → 返回真实地址供 generate 使用
+      process.env.YSS_FRONTEND_TEMPLATE_URL = realUrl;
+      const verified = await verifyPlan(plan);
+      expect(verified.resolved.templateUrl).toBe(realUrl);
+    } finally {
+      if (originalEnv === undefined) delete process.env.YSS_FRONTEND_TEMPLATE_URL;
+      else process.env.YSS_FRONTEND_TEMPLATE_URL = originalEnv;
+    }
+  });
 });

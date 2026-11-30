@@ -24,6 +24,10 @@ npx @yss-ui/create --template-url https://git.example.com/fe/my-template.git
 YSS_FRONTEND_TEMPLATE_URL=https://git.example.com/fe/my-template.git npx @yss-ui/create
 ```
 
+- **凭据安全与打码**：若 `--template-url` 或 `YSS_FRONTEND_TEMPLATE_URL` 中包含账号凭据（如 `https://user:token@git.example.com/fe/my-template.git`），CLI 会在日志、报错、`--json` 输出、预览表及 `--plan-out` 计划文件中自动打码为 `https://***@git.example.com/...`，并提示安全警告。建议优先使用 Git 凭据管理器或 SSH，避免凭据留在 shell 历史与本地缓存 `.git/config` 中；使用 `--apply` 执行带打码地址的计划时，需通过 `YSS_FRONTEND_TEMPLATE_URL` 提供与计划一致的完整地址。
+- **拉取超时控制**：非交互模式（`--yes` / `--json` / `CI` / `--apply`）下 `git clone` / `git fetch` 默认 120 秒超时（退出码 5），可通过环境变量 `YSS_CREATE_GIT_TIMEOUT_MS`（毫秒）覆盖，非法值自动回退默认，同时自动禁用终端与 GCM 交互弹窗（`GIT_TERMINAL_PROMPT=0`、`GCM_INTERACTIVE=never`）。交互模式不设硬超时，仅保留低速保护，可随时 `Ctrl+C` 中止。
+- **私有模板仓库排查**：私有或自定义地址拉取失败时，请先确认模板地址可访问且当前账号具备权限（私有仓库请先配置 Git 凭据管理器或 SSH）；若网络较慢且已有本地缓存，可加 `--prefer-offline` 或调大 `YSS_CREATE_GIT_TIMEOUT_MS`。
+
 非交互 / CI / AI Agent：
 
 ```bash
@@ -64,7 +68,7 @@ npx @yss-ui/create --apply ./plan.json
 | 2 | 参数缺失、非法或拼写错误 |
 | 3 | 目标目录已存在（不提供覆盖） |
 | 4 | `--apply` 计划校验失败 |
-| 5 | 模板拉取失败（无法访问 GitHub、仓库或分支不存在等） |
+| 5 | 模板拉取失败（网络不可达、超时、无仓库权限或缺少凭据、分支不存在等） |
 | 6 | 模板生成脚本失败 |
 | 130 | 用户取消 |
 

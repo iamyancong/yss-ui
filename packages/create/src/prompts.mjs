@@ -11,6 +11,7 @@ import {
   HTTP_PROTOCOLS,
   pathExists,
   probeFreePort,
+  redactUrl,
   resolveOptions,
   toActiveRule,
   validateActiveRule,
@@ -267,8 +268,10 @@ export const resolveInteractiveAnswers = async (initialInput, promptResult) => {
  * @returns {Promise<boolean>} 是否确认
  */
 export const confirmCreation = async (resolved, sources, targetPath) => {
-  const registry = await resolvePreviewRegistry(resolved);
-  const table = formatPreviewTable(resolved, sources, targetPath, { registry });
+  const safeResolved =
+    resolved && typeof resolved === 'object' ? { ...resolved, templateUrl: redactUrl(resolved.templateUrl) } : resolved;
+  const registry = await resolvePreviewRegistry(safeResolved);
+  const table = formatPreviewTable(safeResolved, sources, targetPath, { registry });
   p.note(table, '创建参数与来源预览');
 
   const confirmed = handleCancel(

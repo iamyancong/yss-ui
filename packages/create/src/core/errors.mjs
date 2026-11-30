@@ -3,6 +3,7 @@
  */
 
 import { EXIT_CODES } from './constants.mjs';
+import { redactUrlsInText } from './redact.mjs';
 
 /**
  * 脚手架业务异常基类。
@@ -13,11 +14,11 @@ export class YssCreateError extends Error {
    * @param {{ code?: string, exitCode?: number, hint?: string }} [options] 错误元信息
    */
   constructor(message, options = {}) {
-    super(message);
+    super(redactUrlsInText(message));
     this.name = 'YssCreateError';
     this.code = options.code || 'UNKNOWN_ERROR';
     this.exitCode = options.exitCode ?? EXIT_CODES.UNKNOWN_ERROR;
-    this.hint = options.hint || '';
+    this.hint = redactUrlsInText(options.hint || '');
   }
 }
 

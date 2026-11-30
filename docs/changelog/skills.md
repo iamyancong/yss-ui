@@ -10,6 +10,20 @@ toc: content
 
 YSS AI Skills（`@yss-ui/skills`）的版本更新记录。
 
+## v1.14.2
+
+`2026-11-30`
+
+### 🐛 Bug Fixes
+
+- **yss-create-microapp**：同步 `@yss-ui/create` 核心模块与脚本输出，支持模板地址凭据打码、非交互 Git 拉取超时与禁止 GCM 弹窗、私有模板地址不再提示 GitHub (#52)。
+
+### 📝 Documentation
+
+- **create-yss-app**：更新 `references/troubleshooting.md` 模板拉取失败、私有仓库权限及超时排查说明 (#52)。
+
+---
+
 ## v1.14.1
 
 `2026-11-30`

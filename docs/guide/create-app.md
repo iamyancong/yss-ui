@@ -40,7 +40,9 @@ https://github.com/iamyancong/microapp-template-vue3.git
 ```
 
 - 公开仓库，无需凭据，只要能访问 GitHub 即可。
-- 使用需要凭据的私有模板时，交互模式下 git 会在终端询问账号密码；`--yes` / `--json` / CI 等非交互模式不会询问，没有凭据时立即失败（退出码 5）。
+- 使用需要凭据的私有模板时，交互模式下 git 会在终端询问账号密码；`--yes` / `--json` / CI 等非交互模式会禁用终端提问与 Git Credential Manager 弹窗（`GIT_TERMINAL_PROMPT=0`、`GCM_INTERACTIVE=never`），没有凭据时立即失败（退出码 5）。推荐优先使用 Git 凭据管理器或 SSH 密钥。
+- **凭据打码保护**：若地址中携带账号凭据（如 `https://user:token@git.example.com/fe/my-template.git`），CLI 会在进度日志、报错、预览表、`--json` 输出及 `--plan-out` 计划文件中统一打码为 `https://***@git.example.com/...` 并输出安全警告（真实地址仅用于内部 `git clone` / `fetch`），避免凭据留在输出或计划文件中。
+- **网络超时控制**：非交互模式（`--yes` / `--json` / `CI` / `--apply`）下模板 `clone` / `fetch` 默认 120 秒超时（退出码 5，`TEMPLATE_GIT_TIMEOUT`），并自动清理半成品缓存，可通过环境变量 `YSS_CREATE_GIT_TIMEOUT_MS`（单位毫秒）覆盖，非法值自动回退默认；交互模式不设硬超时，仅保留低速保护（`http.lowSpeedLimit=1`、`http.lowSpeedTime=30`），可随时 `Ctrl+C` 中止。
 - 需要使用其他模板时，优先级为：`--template-url` > 环境变量 `YSS_FRONTEND_TEMPLATE_URL` > 默认 GitHub 地址，分支用 `--template-branch` 覆盖。
 
 ```bash
@@ -162,6 +164,8 @@ npx @yss-ui/create --apply ./plan.json
 
 `--apply` 的校验顺序：计划文件可读且为合法 JSON → 结构与版本正确 → sha256 与内容一致 → **按当前规则重新校验全部参数**（hash 只能防误改，重算 hash 无法绕过参数校验）→ `targetPath` 与参数推导一致 → 目标目录不存在。任一环节失败均退出码 4，`--json` 下 `code` 分别为 `PLAN_INVALID`、`PLAN_MISMATCH`、`PLAN_INVALID_OPTIONS`、`PLAN_TARGET_EXISTS`。
 
+> **安全提示**：若模板地址包含账号凭据，`--plan-out` 写入的计划文件会将其打码为 `***@` 而不保存真实凭据；执行 `--apply` 时需通过环境变量 `YSS_FRONTEND_TEMPLATE_URL` 提供与计划一致的完整地址（否则以 `PLAN_INVALID_OPTIONS` 退出码 4 终止），或改用 Git 凭据管理器 / SSH 后重新生成计划。
+
 ---
 
 ## 退出码规范
@@ -173,7 +177,7 @@ npx @yss-ui/create --apply ./plan.json
 | `2` | `INVALID_ARGUMENTS` | 参数缺失、格式不合法、未知/拼错参数或端口完全耗尽 | 检查参数格式（如 `name` 需字母开头，`activeRule` 需单段路径），`--help` 查看全部参数 |
 | `3` | `TARGET_EXISTS` | 目标项目目录已存在（交互 / `--yes` / `--dry-run` 流程） | CLI **坚决不提供强制覆盖**；请更换项目英文名或指定其他父目录 |
 | `4` | `PLAN_MISMATCH` | `--apply` 流程中计划文件损坏或缺失、签名不符、参数未通过重新校验、目标目录已存在 | 重新执行 `--plan-out` 生成有效计划文件 |
-| `5` | `TEMPLATE_SYNC_FAILED` | 模板仓库拉取或缓存校验失败（无法访问 GitHub、无仓库权限或凭据、分支不存在、remote 不符） | 按报错中的诊断处理：检查能否访问 GitHub，或用 `--template-url` / `YSS_FRONTEND_TEMPLATE_URL` 指定其他模板 |
+| `5` | `TEMPLATE_SYNC_FAILED` | 模板仓库拉取、超时或缓存校验失败（网络不可达、拉取超时 `TEMPLATE_GIT_TIMEOUT`、无仓库权限或凭据、分支不存在、remote 不符） | 默认地址检查能否访问 GitHub；私有/自定义地址检查模板地址可达性与账号权限（推荐配置 Git 凭据管理器或 SSH），超时可设 `YSS_CREATE_GIT_TIMEOUT_MS` 或加 `--prefer-offline` |
 | `6` | `SCAFFOLD_FAILED` | 模板工程内部生成脚本执行报错 | 检查模板脚本报错日志 |
 | `130` | `CANCELLED` | 用户在交互过程中按下 Ctrl+C 取消 | 退出操作，未写入任何脏数据 |
 
@@ -256,3 +260,9 @@ npx create-yss-app@latest --version
 - **模板职责收敛**：CLI 调用模板脚本时固定追加 `--skip-skills --no-summary`，并设置环境变量 `YSS_CREATE_DRIVER=cli`。支持这两个参数的模板会跳过自带的 skills 同步与 `Next steps`，结尾只保留 CLI 的「后续快速开始」；旧模板会忽略这两个参数，生成结果不变。
 - **跳过同步**：`--offline` 自动跳过；无法联网的流水线可传 `--no-skills`。
 - **机器模式**：`--json` 输出新增 `skills` 字段，取值 `synced`、`failed`、`skipped`。
+
+### 8. 私有模板仓库拉取失败或超时如何排查？
+
+1. **确认地址与权限**：自定义或私有模板仓库（如 `https://git.example.com/fe/my-template.git`）拉取失败时，请先确认该仓库地址在当前网络下可访问，且本机已具备对应权限。
+2. **凭据配置建议**：非交互模式下 CLI 会禁用终端提问与 GCM 弹窗（`GIT_TERMINAL_PROMPT=0`、`GCM_INTERACTIVE=never`），推荐预先配置 Git 凭据管理器（credential helper）或 SSH 密钥，尽量避免在 URL 中硬编码 `user:token@`（即使传入也会在输出与计划文件中打码，且可能残留在 shell 历史与本地缓存 `.git/config` 中）。
+3. **超时与离线兜底**：非交互模式（`--yes` / `--json` / `CI` / `--apply`）下默认 120 秒拉取超时（`TEMPLATE_GIT_TIMEOUT`，退出码 5），可通过环境变量 `YSS_CREATE_GIT_TIMEOUT_MS` 调大超时毫秒数后重试；交互模式不设硬超时，仅低速保护，可 `Ctrl+C` 中止。如本地已有缓存，可加 `--prefer-offline` 跳过远程拉取。

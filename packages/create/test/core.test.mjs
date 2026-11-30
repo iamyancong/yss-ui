@@ -10,8 +10,13 @@ import {
   DEFAULT_PORT,
   DEFAULT_PROXY_TARGET,
   DEFAULT_TEMPLATE_URL,
+  hasUrlCredentials,
+  isRedactedUrl,
   normalizeSubAppActiveRule,
+  redactUrl,
+  redactUrlsInText,
   resolveOptions,
+  TEMPLATE_CREDENTIAL_WARNING,
   TEMPLATE_URL_PROTOCOLS,
   toActiveRule,
   validateActiveRule,
@@ -235,13 +240,61 @@ describe('@yss-ui/create core 单元测试', () => {
     });
 
     it('未传 port 时可通过 probePort: false 显式关闭探测并回退默认端口', async () => {
-      const result = await resolveOptions(
-        { name: 'order-center', nameZh: '订单中心' },
-        { probePort: false }
-      );
+      const result = await resolveOptions({ name: 'order-center', nameZh: '订单中心' }, { probePort: false });
       expect(result.resolved.port).toBe(DEFAULT_PORT);
       expect(result.sources.port).toBe('default');
       expect(result.warnings.some(w => w.includes('已被占用'))).toBe(false);
+    });
+
+    it('带凭据的 templateUrl 在 resolved 中保留真实地址并附加安全告警', async () => {
+      const credUrl = 'https://user:secret-tok@git.example.com/fe/tpl.git';
+      const result = await resolveOptions(
+        { name: 'order-center', nameZh: '订单中心', templateUrl: credUrl },
+        { probePort: false }
+      );
+      expect(result.resolved.templateUrl).toBe(credUrl);
+      expect(result.warnings).toContain(TEMPLATE_CREDENTIAL_WARNING);
+    });
+  });
+
+  describe('redactUrl 与 redactUrlsInText 凭据打码测试', () => {
+    it('redactUrl 对 user:pass、仅 user、仅 pass 及 ssh:// 凭据统一替换为 ***@', () => {
+      expect(redactUrl('https://user:tok@git.example.com/a/b.git')).toBe('https://***@git.example.com/a/b.git');
+      expect(redactUrl('https://user@git.example.com/a/b.git')).toBe('https://***@git.example.com/a/b.git');
+      expect(redactUrl('https://:tok@git.example.com/a/b.git')).toBe('https://***@git.example.com/a/b.git');
+      expect(redactUrl('ssh://git@git.example.com/a/b.git')).toBe('ssh://***@git.example.com/a/b.git');
+    });
+
+    it('redactUrl 对无凭据或不可解析地址原样返回', () => {
+      expect(redactUrl('https://git.example.com/a/b.git')).toBe('https://git.example.com/a/b.git');
+      expect(redactUrl('file:///tmp/repo')).toBe('file:///tmp/repo');
+      expect(redactUrl('git@git.example.com:fe/tpl.git')).toBe('git@git.example.com:fe/tpl.git');
+      expect(redactUrl('not-a-valid-url')).toBe('not-a-valid-url');
+      expect(redactUrl('')).toBe('');
+    });
+
+    it('redactUrlsInText 替换文本中多处凭据且不误伤路径中的 @scope', () => {
+      const input = [
+        "fatal: unable to access 'https://alice:tok123@git.example.com/a/b.git/': Failed",
+        'backup ssh://git@git.example.com/c.git and git://bob:pw@git.example.com/d.git',
+        'npm https://registry.npmjs.org/@yss-ui/components and https://u:p@git.example.com/@scope/pkg',
+      ].join('\n');
+      const output = redactUrlsInText(input);
+      expect(output).not.toContain('alice:tok123');
+      expect(output).not.toContain('bob:pw');
+      expect(output).not.toContain('u:p');
+      expect(output).toContain("'https://***@git.example.com/a/b.git/'");
+      expect(output).toContain('ssh://***@git.example.com/c.git');
+      expect(output).toContain('git://***@git.example.com/d.git');
+      expect(output).toContain('https://registry.npmjs.org/@yss-ui/components');
+      expect(output).toContain('https://***@git.example.com/@scope/pkg');
+    });
+
+    it('hasUrlCredentials 与 isRedactedUrl 正确识别凭据与打码状态', () => {
+      expect(hasUrlCredentials('https://user:tok@git.example.com/a.git')).toBe(true);
+      expect(hasUrlCredentials('https://git.example.com/a.git')).toBe(false);
+      expect(isRedactedUrl('https://***@git.example.com/a.git')).toBe(true);
+      expect(isRedactedUrl('https://user:tok@git.example.com/a.git')).toBe(false);
     });
   });
 

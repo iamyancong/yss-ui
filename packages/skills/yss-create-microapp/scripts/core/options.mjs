@@ -15,6 +15,7 @@ import {
 } from './constants.mjs';
 import { YssCreateError } from './errors.mjs';
 import { probeFreePort } from './port.mjs';
+import { hasUrlCredentials, isRedactedUrl, TEMPLATE_CREDENTIAL_WARNING } from './redact.mjs';
 import {
   normalizeSubAppActiveRule,
   resolveSafeCacheDir,
@@ -183,8 +184,10 @@ export const resolveOptions = async (input = {}, options = {}) => {
     templateUrl = DEFAULT_TEMPLATE_URL;
     sources.templateUrl = 'default';
   }
-  // TODO (#52): 带账号的地址（https://user:token@host）需拒绝或在日志、报错、--json、计划文件中打码。
   validateHttpUrl(templateUrl, 'template-url', TEMPLATE_URL_PROTOCOLS);
+  if (hasUrlCredentials(templateUrl) && !isRedactedUrl(templateUrl)) {
+    warnings.push(TEMPLATE_CREDENTIAL_WARNING);
+  }
 
   // 10. templateBranch
   const rawTemplateBranch = input.templateBranch ?? input['template-branch'];

@@ -2,6 +2,25 @@
 
 `@yss-ui/create` 与别名包 `create-yss-app` 版本同步，共用本更新日志。
 
+## v1.4.2
+
+`2026-11-30`
+
+### 🔒 Security
+
+- **带账号凭据的模板地址全链路打码**：导出纯函数 `redactUrl` 与 `redactUrlsInText`，对进度日志、报错信息（含 git stderr 与设置 `DEBUG=yss-create` 时打印的堆栈）、`--json` 输出、`--plan-out` 计划文件、`REMOTE_MISMATCH` 提示及 Skill 脚本输出中的凭据统一打码为 `***@`，并在检测到凭据时输出警告建议改用 Git 凭据管理器或 SSH (#52)。
+
+### 🐛 Bug Fixes
+
+- **非交互 Git 拉取超时与防弹窗保护**：非交互模式（`--yes` / `--json` / `CI` / `--apply`）下 `clone`/`fetch` 默认 120 秒超时（可用 `YSS_CREATE_GIT_TIMEOUT_MS` 覆盖）并附加低速断链保护，超时报错退出码 5（`TEMPLATE_GIT_TIMEOUT`）且清理半成品缓存目录；同时禁用终端与 GCM 交互弹窗（`GIT_TERMINAL_PROMPT=0`、`GCM_INTERACTIVE=never`）。交互模式不设硬超时，仅保留低速保护，可 `Ctrl+C` 中止 (#52)。
+- **私有/自定义模板地址报错优化**：仅默认 GitHub 模板提示检查 GitHub，自定义模板提示检查打码后地址的可访问性与仓库权限；连接失败（如 `Could not resolve host`）优先归类为无法连接服务器，不再误判为仓库不存在 (#52)。
+
+### ⚠️ 行为变化与升级说明
+
+- **自定义模板地址不再提示 GitHub**：仅使用默认 GitHub 模板时提示检查 GitHub，自定义或私有地址改为提示检查模板地址可达性与账号权限 (#52)。
+- **非交互 clone/fetch 默认 120 秒超时**：非交互模式（`--yes` / `--json` / `CI` / `--apply`）下超过 120 秒（可用 `YSS_CREATE_GIT_TIMEOUT_MS` 调整）会中止并返回退出码 5（`TEMPLATE_GIT_TIMEOUT`）；交互模式不设硬超时，仅低速保护，可 `Ctrl+C` 中止 (#52)。
+- **含凭据计划文件的 `--apply` 要求**：`--plan-out` 生成的计划文件不再保存模板凭据（仅写入 `***@` 打码地址）；使用 `--apply` 执行时需通过环境变量 `YSS_FRONTEND_TEMPLATE_URL` 提供与计划一致的完整地址，否则报错退出码 4（`PLAN_INVALID_OPTIONS`）(#52)。
+
 ## v1.4.1
 
 `2026-11-30`
