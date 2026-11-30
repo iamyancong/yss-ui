@@ -84,7 +84,7 @@ node scripts/release/release-changed.js minor --dry --base=<git-ref>
    - 将新版本号写入各变更包的 `package.json`（先统一写入版本号，避免派生包读取旧版本）；
    - 按 `RELEASE_ORDER` 依次构建（`pnpm --filter <name> run build`，发布 `@yss-ui/mcp` 前会重建并校验 `packages/mcp/data/index.json`）并执行 `pnpm --filter <name> publish --no-git-checks --registry=https://registry.npmjs.org/`；
    - 发布 `@yss-ui/mcp` 后将内容哈希写入 `packages/mcp/index.hash`，并生成 `scripts/.release-summary.json` 及首页发版数据（`scripts/docs/generate-home-releases.js`）。
-4. **提交、推送与打 Tag（`scripts/release/ci-post-release.js`）**：
+4. **提交、推送、打 Tag 与创建 GitHub Release（`scripts/release/ci-post-release.js`）**：
    - 暂存 `packages/*/package.json`、`packages/mcp/index.hash`、`docs/changelog/mcp.md` 与 `.dumi/theme/slots/Features/generated-releases.json`；
    - 生成发版提交并推送到目标分支，提交信息格式为：
      ```text
@@ -93,6 +93,7 @@ node scripts/release/release-changed.js minor --dry --base=<git-ref>
      - <pkgName>: <oldVersion> -> <newVersion>
      ```
    - 为本次发布的每个包创建并推送 `<shortName>@<newVersion>` Git Tag（`shortName` 为去掉 `@yss-ui/` 前缀后的包名）。（`scripts/release/ci-release.sh` 也遵循相同的 `chore(release): <level> N package(s) [skip ci]` 提交格式。）
+   - Tag 推送成功后自动为对应包创建 GitHub Release，内容截取自对应包更新日志的当期版本小节并附带 npm 链接（无 changelog 或未匹配到小节时回退为「详见 npm 页面」加链接）；可用 `YSS_RELEASE_SKIP_GH_RELEASE=1` 跳过。
 5. **发布后验证与镜像同步**：
    - `scripts/release/verify-published-release.mjs` 从 npm registry 拉取并校验已发布的 `@yss-ui/mcp` tarball；
    - `scripts/release/sync-npmmirror.mjs` 读取 `scripts/.release-summary.json`，逐包向 `https://registry-direct.npmmirror.com/-/package/<name>/syncs` 发起 `PUT` 请求触发 npmmirror 同步（该步骤允许失败不阻断流程；本地也可运行 `pnpm sync:npmmirror`）；
