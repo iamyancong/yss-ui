@@ -6,3 +6,7 @@ packages/**/dist/
 *.log
 *.md
 **/*.md
+# 生成产物 / 由脚本维护格式的文件：避免 lint-staged 暂存后被 Prettier 整体重排
+pnpm-lock.yaml
+packages/*/package.json
+**/__tests__/fixtures/
