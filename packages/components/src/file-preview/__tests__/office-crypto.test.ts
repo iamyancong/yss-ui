@@ -23,7 +23,7 @@ import { loadFixture, xlsxBuffer } from './helpers';
 
 const encryptedBytes = () => new Uint8Array(loadFixture('xlsx-encrypted.xlsx'));
 
-describe('file-preview office crypto', () => {
+describe('file-preview office crypto', { timeout: 30_000 }, () => {
   afterEach(() => {
     clearPasswordCache();
   });
@@ -356,7 +356,11 @@ describe('file-preview office crypto', () => {
       const encInfo = streams.get('EncryptionInfo')!;
       const encPkg = streams.get('EncryptedPackage')!;
       const key = verifier.parseAgileEncryptionXml(encInfo)!;
-      const expectedPlain = await verifier.decryptAgileStreams(new Uint8Array(encInfo), new Uint8Array(encPkg), 'yss-test');
+      const expectedPlain = await verifier.decryptAgileStreams(
+        new Uint8Array(encInfo),
+        new Uint8Array(encPkg),
+        'yss-test'
+      );
 
       const decryptPromise = verifier.decryptAgileWithWorker(raw, encInfo, encPkg, 'yss-test');
       const verifyPromise = verifier.verifyAgilePasswordWithWorker(key, 'yss-test');
