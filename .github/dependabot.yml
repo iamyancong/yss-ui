@@ -41,6 +41,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: ant-design-vue
         update-types: ["version-update:semver-major"]
+      # vite 6 会更改库模式默认 CSS 产物名（不再是 style.css），破坏 @yss-ui/components 的 ./dist/style.css 导出，待专门迁移
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+      # dayjs 1.11.23 与 ant-design-vue 依赖的 dayjs 发生双版本分裂，导致 month-calendar demo 的 Dayjs 类型冲突
+      - dependency-name: dayjs
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
       # vxe-table / vxe-pc-ui 使用经过验证的精确版本，升级需配合 check:registry-artifacts 与回归测试
       - dependency-name: vxe-table
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
