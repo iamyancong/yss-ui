@@ -1,0 +1,63 @@
+# Dependabot 版本更新配置（Version updates）。
+# 安全更新（Security updates）需仓库管理员在 Settings → Code security 中开启，不受本文件控制。
+# 提交信息前缀需符合 .commitlintrc.js：type 为 chore / ci，scope 固定为 deps。
+version: 2
+updates:
+  # npm / pnpm workspace：每周一次，minor 与 patch 分组合并为少量 PR，major 单独 PR
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 5
+    labels:
+      - chore
+    commit-message:
+      prefix: chore
+      include: scope
+    versioning-strategy: increase-if-necessary
+    groups:
+      production-dependencies:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+      development-dependencies:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # 核心框架的大版本升级需要人工评估与迁移，不自动提 PR
+      - dependency-name: vue
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vue-router
+        update-types: ["version-update:semver-major"]
+      - dependency-name: ant-design-vue
+        update-types: ["version-update:semver-major"]
+      # vxe-table / vxe-pc-ui 使用经过验证的精确版本，升级需配合 check:registry-artifacts 与回归测试
+      - dependency-name: vxe-table
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vxe-pc-ui
+        update-types: ["version-update:semver-major"]
+      # @formily/antdv 当前最新即为 beta，暂不跟随
+      - dependency-name: "@formily/antdv"
+
+  # GitHub Actions：每月一次，全部合并为一个 PR
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Shanghai
+    open-pull-requests-limit: 3
+    labels:
+      - chore
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - "*"

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 文档站
+    url: https://iamyancong.github.io/yss-ui/
+    about: 使用前请先查阅组件文档、常见问题与更新日志。
+  - name: 🔒 安全漏洞报告
+    url: https://github.com/iamyancong/yss-ui/security/advisories/new
+    about: 安全问题请通过私密渠道报告，不要公开提交 Issue（详见 SECURITY.md）。
