@@ -45,6 +45,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Upgrade npm for OIDC Trusted Publishing
+        run: |
+          npm install -g npm@latest
+          npm -v
+
       - name: Wait & Verify CI / CD Pipeline
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,11 +87,6 @@ jobs:
           node scripts/quality/check-registry-artifacts.mjs
           node scripts/release/release-changed.js "${{ inputs.bump }}" --dry
 
-      - name: Configure npm authentication
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${{ secrets.NPM_TOKEN }}" >> ~/.npmrc
-          echo "always-auth=true" >> ~/.npmrc
-
       - name: Configure Git User
         run: |
           git config --global user.name "github-actions[bot]"
@@ -94,7 +94,6 @@ jobs:
 
       - name: Execute Release Scripts
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_PUBLISH_REGISTRY: "https://registry.npmjs.org/"
           RELEASE_OVERRIDE_REASON: ${{ inputs.override_reason }}
         run: |
