@@ -141,7 +141,7 @@
     "stylelint-config-prettier": "^9.0.5",
     "stylelint-config-standard": "^34.0.0",
     "stylelint-config-standard-vue": "^1.0.0",
-    "tar": "^7.5.7",
+    "tar": "^7.5.21",
     "typescript": "^5.6.3",
     "unplugin-auto-import": "^20.3.0",
     "unplugin-vue-components": "^30.0.0",
@@ -172,7 +172,8 @@
   ],
   "pnpm": {
     "overrides": {
-      "typescript": "^5.6.3"
+      "typescript": "^5.6.3",
+      "lodash": ">=4.18.1"
     },
     "patchedDependencies": {
       "dumi@2.4.23": "patches/dumi@2.4.23.patch",

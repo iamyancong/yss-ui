@@ -17,6 +17,27 @@ const DEFAULT_SYMBOLIC_LINKS = ['.agent/skills', '.cursor/skills', '.claude/skil
 const LEGACY_CODEX_SKILLS = '.codex/skills';
 
 /**
+ * 安全解压 @yss-ui/skills 的 tarball 到目标目录。
+ * 显式禁用 preservePaths 并开启 strict 模式，确保路径穿越、绝对路径、符号链接逃逸或损坏压缩包立即失败。
+ *
+ * @param {string} tarballPath tarball 压缩包路径
+ * @param {string} targetDir 解压目标目录
+ * @param {{ strip?: number, filter?: (entryPath: string, entry: unknown) => boolean }} [options] 可选解压选项
+ * @returns {Promise<void>}
+ */
+async function extractSkillsTarball(tarballPath, targetDir, options = {}) {
+  await fs.ensureDir(targetDir);
+  await tar.extract({
+    file: tarballPath,
+    cwd: targetDir,
+    preservePaths: false,
+    strict: true,
+    ...(typeof options.strip === 'number' ? { strip: options.strip } : {}),
+    ...(typeof options.filter === 'function' ? { filter: options.filter } : {}),
+  });
+}
+
+/**
  * Download and extract the latest @yss-ui/skills package
  */
 async function downloadLatestSkills() {
@@ -57,10 +78,7 @@ async function downloadLatestSkills() {
     const extractDir = path.join(tmpDir, 'package'); // npm pack extracts to 'package' folder usually
     await fs.ensureDir(extractDir);
 
-    await tar.x({
-      file: tarballPath,
-      cwd: tmpDir, // Extract into tmpDir, it usually creates a 'package' subdir
-    });
+    await extractSkillsTarball(tarballPath, tmpDir);
 
     const finalSource = path.join(tmpDir, 'package');
     return finalSource;
@@ -825,6 +843,7 @@ module.exports = {
   createIdeLinks,
   ensureGitIgnore,
   ensurePrettierIgnore,
+  extractSkillsTarball,
   isIgnoreEntryCovered,
   isSafeSkillName,
   listSkills,

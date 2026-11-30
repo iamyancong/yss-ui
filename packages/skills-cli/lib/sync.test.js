@@ -5,13 +5,16 @@ const { execFileSync } = require('child_process');
 const fs = require('fs-extra');
 const os = require('os');
 const path = require('path');
+const tar = require('tar');
 const test = require('node:test');
+const zlib = require('zlib');
 const {
   LOCAL_SKILLS_SOURCE,
   cleanupManagedSkillTarget,
   createIdeLinks,
   ensureGitIgnore,
   ensurePrettierIgnore,
+  extractSkillsTarball,
   normalizeIgnoreEntries,
   resolveSkillsSource,
   syncSkillEntries,
@@ -768,6 +771,172 @@ test('AGENTS.md 含标记块时跳过 updateAntigravityRules，不创建新文�
     );
   } finally {
     console.log = originalLog;
+    await fs.remove(tempRoot);
+  }
+});
+
+/**
+ * 构造原始 ustar gzip 压缩包，用于测试路径穿越、绝对路径、符号链接逃逸与损坏校验和等边界场景。
+ *
+ * @param {Array<{ name: string, content?: string, type?: string, linkname?: string, mode?: string, corruptChecksum?: boolean }>} entries 条目列表
+ * @returns {Buffer} gzip 压缩后的 tar 数据
+ */
+function buildRawTarGz(entries) {
+  const blocks = [];
+  for (const entry of entries) {
+    const body = Buffer.from(entry.content || '', 'utf8');
+    const header = Buffer.alloc(512, 0);
+    header.write(entry.name, 0, 100, 'utf8');
+    header.write(`${entry.mode || '0000644'}\0`, 100, 8, 'utf8');
+    header.write('0000000\0', 108, 8, 'utf8');
+    header.write('0000000\0', 116, 8, 'utf8');
+    header.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124, 12, 'utf8');
+    header.write(
+      `${Math.floor(Date.now() / 1000)
+        .toString(8)
+        .padStart(11, '0')}\0`,
+      136,
+      12,
+      'utf8'
+    );
+    header.write('        ', 148, 8, 'utf8');
+    header.write(entry.type || '0', 156, 1, 'utf8');
+    if (entry.linkname) {
+      header.write(entry.linkname, 157, 100, 'utf8');
+    }
+    header.write('ustar\0', 257, 6, 'utf8');
+    header.write('00', 263, 2, 'utf8');
+
+    let checksum = 0;
+    for (let i = 0; i < 512; i += 1) {
+      checksum += header[i];
+    }
+    if (entry.corruptChecksum) {
+      checksum += 123;
+    }
+    header.write(`${checksum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'utf8');
+
+    blocks.push(header);
+    if (body.length > 0) {
+      const padding = (512 - (body.length % 512)) % 512;
+      blocks.push(body, Buffer.alloc(padding, 0));
+    }
+  }
+  blocks.push(Buffer.alloc(1024, 0));
+  return zlib.gzipSync(Buffer.concat(blocks));
+}
+
+test('extractSkillsTarball 正常解压 tarball，保留目录结构、权限并支持 strip 与 filter', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'yss-skills-tar-ok-'));
+  const srcRoot = path.join(tempRoot, 'src');
+  const tarballPath = path.join(tempRoot, 'skills.tgz');
+  const extractDir = path.join(tempRoot, 'extract');
+  const strippedDir = path.join(tempRoot, 'stripped');
+
+  try {
+    await createSkill(path.join(srcRoot, 'package'), 'api-integration');
+    await fs.writeJson(path.join(srcRoot, 'package/skills.config.json'), { primaryTarget: '.agents/skills' });
+    const scriptPath = path.join(srcRoot, 'package/api-integration/run.sh');
+    await fs.writeFile(scriptPath, '#!/bin/sh\necho ok\n', 'utf8');
+    if (os.platform() !== 'win32') {
+      await fs.chmod(scriptPath, 0o755);
+    }
+
+    await tar.create({ gzip: true, file: tarballPath, cwd: srcRoot }, ['package']);
+
+    // 默认解压（保留 package/ 根目录）
+    await extractSkillsTarball(tarballPath, extractDir);
+    assert.equal(await fs.pathExists(path.join(extractDir, 'package/api-integration/SKILL.md')), true);
+    const config = await fs.readJson(path.join(extractDir, 'package/skills.config.json'));
+    assert.equal(config.primaryTarget, '.agents/skills');
+    if (os.platform() !== 'win32') {
+      const stat = await fs.stat(path.join(extractDir, 'package/api-integration/run.sh'));
+      assert.equal(Boolean(stat.mode & 0o111), true, '可执行权限应保持');
+    }
+
+    // 支持 strip 与 filter 选项
+    await extractSkillsTarball(tarballPath, strippedDir, {
+      strip: 1,
+      filter: entryPath => !entryPath.endsWith('run.sh'),
+    });
+    assert.equal(await fs.pathExists(path.join(strippedDir, 'api-integration/SKILL.md')), true);
+    assert.equal(await fs.pathExists(path.join(strippedDir, 'api-integration/run.sh')), false);
+  } finally {
+    await fs.remove(tempRoot);
+  }
+});
+
+test('extractSkillsTarball 拦截路径穿越、绝对路径与符号链接逃逸，不向目标目录外写入文件', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'yss-skills-tar-traversal-'));
+
+  try {
+    // 1. 相对路径穿越（..）
+    const relTarget = path.join(tempRoot, 'rel/inner');
+    const relTarball = path.join(tempRoot, 'rel-traversal.tgz');
+    await fs.writeFile(
+      relTarball,
+      buildRawTarGz([
+        { name: 'package/ok.txt', content: 'ok' },
+        { name: '../escape.txt', content: 'evil' },
+        { name: 'package/../../escape2.txt', content: 'evil2' },
+      ])
+    );
+    await assert.rejects(() => extractSkillsTarball(relTarball, relTarget), /TAR_ENTRY_ERROR|\.\./);
+    assert.equal(await fs.pathExists(path.join(tempRoot, 'rel/escape.txt')), false);
+    assert.equal(await fs.pathExists(path.join(tempRoot, 'escape2.txt')), false);
+
+    // 2. 绝对路径条目
+    const absProbe = path.join(tempRoot, 'abs-should-not-exist.txt');
+    const absTarget = path.join(tempRoot, 'abs/inner');
+    const absTarball = path.join(tempRoot, 'abs-path.tgz');
+    await fs.writeFile(absTarball, buildRawTarGz([{ name: absProbe.replace(/\\/g, '/'), content: 'evil' }]));
+    await assert.rejects(() => extractSkillsTarball(absTarball, absTarget), /TAR_ENTRY_INFO|absolute/);
+    assert.equal(await fs.pathExists(absProbe), false);
+
+    // 3. 符号链接逃逸
+    const symTarget = path.join(tempRoot, 'sym/a/b');
+    const symTarball = path.join(tempRoot, 'sym-escape.tgz');
+    await fs.writeFile(
+      symTarball,
+      buildRawTarGz([
+        { name: 'package/link', type: '2', linkname: '../..' },
+        { name: 'package/link/pwn.txt', content: 'pwn' },
+      ])
+    );
+    await assert.rejects(() => extractSkillsTarball(symTarball, symTarget), /TAR_ENTRY_ERROR|escapes/);
+    assert.equal(await fs.pathExists(path.join(tempRoot, 'sym/pwn.txt')), false);
+    assert.equal(await fs.pathExists(path.join(tempRoot, 'sym/a/pwn.txt')), false);
+  } finally {
+    await fs.remove(tempRoot);
+  }
+});
+
+test('extractSkillsTarball 对损坏、截断或校验和错误的 tarball 立即报错', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'yss-skills-tar-corrupt-'));
+
+  try {
+    // 1. 非法的非 tar/gzip 数据
+    const garbageTarball = path.join(tempRoot, 'garbage.tgz');
+    await fs.writeFile(garbageTarball, 'this is not a valid tarball', 'utf8');
+    await assert.rejects(() => extractSkillsTarball(garbageTarball, path.join(tempRoot, 'out-garbage')));
+
+    // 2. 截断的 gzip 压缩包
+    const validGz = buildRawTarGz([{ name: 'package/hello.txt', content: 'hello world'.repeat(20) }]);
+    const truncatedTarball = path.join(tempRoot, 'truncated.tgz');
+    await fs.writeFile(truncatedTarball, validGz.subarray(0, 20));
+    await assert.rejects(() => extractSkillsTarball(truncatedTarball, path.join(tempRoot, 'out-truncated')));
+
+    // 3. header checksum 损坏的 tar 包
+    const badChecksumTarball = path.join(tempRoot, 'bad-checksum.tgz');
+    await fs.writeFile(
+      badChecksumTarball,
+      buildRawTarGz([{ name: 'package/bad.txt', content: 'bad', corruptChecksum: true }])
+    );
+    await assert.rejects(
+      () => extractSkillsTarball(badChecksumTarball, path.join(tempRoot, 'out-checksum')),
+      /TAR_ENTRY_INVALID|TAR_BAD_ARCHIVE|checksum/
+    );
+  } finally {
     await fs.remove(tempRoot);
   }
 });
