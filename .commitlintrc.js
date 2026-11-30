@@ -44,15 +44,18 @@ module.exports = {
         '@yss-ui/utils', // 工具库
         '@yss-ui/theme', // 主题配置
         '@yss-ui/create', // 微应用创建 CLI（含别名包 create-yss-app）
+        '@yss-ui/skills-cli', // AI Skills 同步 CLI
         'components', // 组件库（简写）
         'hooks', // Hooks 库（简写）
         'utils', // 工具库（简写）
         'theme', // 主题配置（简写）
         'create', // 微应用创建 CLI（简写）
+        'skills-cli', // AI Skills 同步 CLI（简写）
         'docs', // 文档
         'scripts', // 脚本
         'config', // 配置文件
         'deps', // 依赖更新
+        'deps-dev', // 开发依赖更新（Dependabot）
         'release', // 版本发布
         'skills', // 技能配置
         'mcp', // MCP 文档服务
