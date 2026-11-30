@@ -10,6 +10,16 @@ toc: content
 
 YSS AI Skills（`@yss-ui/skills`）的版本更新记录。
 
+## v1.14.3
+
+`2026-11-30`
+
+### 📝 Documentation
+
+- **commit-linting**：同步 `.commitlintrc.js` 中的 scope 清单与目录映射表，补齐 `create`、`skills-cli` 与 `deps-dev`。
+
+---
+
 ## v1.14.2
 
 `2026-11-30`

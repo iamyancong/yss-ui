@@ -24,7 +24,7 @@ description: 在 yss-ui 组件库仓库自身生成、检查这次提交是否�
 - 必须保留用户或他人的无关变更，禁止为方便使用 `git add .`。
 - 只有用户明确要求提交时才能执行 `git add` / `git commit`；只要提交信息时仅返回文案。
 - type 必须来自 `.commitlintrc.js`：`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`。
-- scope 必须来自 `.commitlintrc.js`：`components|hooks|utils|theme|docs|scripts|config|deps|release|skills|mcp` 或完整包名；禁止把 `table` 等组件名当 scope。
+- scope 必须来自 `.commitlintrc.js`：`components|hooks|utils|theme|create|skills-cli|docs|scripts|config|deps|deps-dev|release|skills|mcp` 或完整包名；禁止把 `table` 等组件名当 scope。
 - subject 和 body 必须使用中文；组件名放在 subject 的 `[组件名]` 中。
 - `release-changed.js` 按包目录与派生输入决定待发包，不按 commit type 决定。配置了 changelog 的包在发版前必须有目标版本块；`@yss-ui/mcp` 仅因文档/Demo/Skills/规则变更而发版时，可由发版脚本自动插入「索引同步」块。
 - 复核 staged diff 时若发现 `HOME_PRODUCT_HIGHLIGHTS` 或其保护快照变化，必须确认用户是否明确要求调整首页产品总体介绍；常规发版不得提交这类变化。
@@ -48,8 +48,9 @@ fix(skills): [API Integration] 统一错误处理示例
 | `packages/hooks/**` | `hooks` | `docs/changelog/hooks.md` |
 | `packages/utils/**` | `utils` | `docs/changelog/utils.md` |
 | `packages/theme/**` | `theme` | 当前无独立文件 |
+| `packages/create/**`、`packages/create-yss-app/**` | `create` | `docs/changelog/create.md` |
 | `packages/skills/**` | `skills` | `docs/changelog/skills.md` |
-| `packages/skills-cli/**` | `skills` | 当前无独立文件 |
+| `packages/skills-cli/**` | `skills-cli` | 当前无独立文件 |
 | `packages/mcp/**` | `mcp` | `docs/changelog/mcp.md` |
 | `docs/components/**`、`docs/hooks/**`、`docs/utils/**` | `mcp`（派生索引） | `docs/changelog/mcp.md`（索引同步可由发版脚本自动补） |
 | `.cursorrules`、`.dumirc.ts` | `mcp`（派生索引） | `docs/changelog/mcp.md`（同上） |
