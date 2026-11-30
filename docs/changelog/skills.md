@@ -10,6 +10,16 @@ toc: content
 
 YSS AI Skills（`@yss-ui/skills`）的版本更新记录。
 
+## v1.14.1
+
+`2026-11-30`
+
+### 🔧 Chore
+
+- **npm 包元数据补齐**：`package.json` 补充 `license`、`homepage`、`repository`（含 `directory`）与 `bugs` 字段，便于在 npm 页面跳转源码与反馈问题；无运行时代码变更。
+
+---
+
 ## v1.14.0
 
 `2026-11-20`

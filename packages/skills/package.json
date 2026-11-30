@@ -2,6 +2,16 @@
   "name": "@yss-ui/skills",
   "version": "1.14.0",
   "description": "Centralized AI Skills for YSS Micro-Applications",
+  "license": "MIT",
+  "homepage": "https://github.com/iamyancong/yss-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iamyancong/yss-ui.git",
+    "directory": "packages/skills"
+  },
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "private": false,
   "scripts": {
     "build": "echo 'No build needed for skills content'"

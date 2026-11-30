@@ -2,6 +2,11 @@
   "name": "@yss-ui/skills-cli",
   "version": "1.2.0",
   "description": "CLI tool to sync AI skills to local projects",
+  "license": "MIT",
+  "homepage": "https://github.com/iamyancong/yss-ui#readme",
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "bin": {
     "yss-skills": "./bin/yss-skills.js"
   },

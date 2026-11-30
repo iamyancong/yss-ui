@@ -2,6 +2,16 @@
   "name": "@yss-ui/components",
   "version": "1.12.2",
   "description": "YSS UI 核心组件包",
+  "license": "MIT",
+  "homepage": "https://github.com/iamyancong/yss-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iamyancong/yss-ui.git",
+    "directory": "packages/components"
+  },
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "main": "dist/root/index.cjs",
   "module": "dist/root/index.mjs",
   "types": "dist/index.d.ts",

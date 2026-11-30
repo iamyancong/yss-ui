@@ -2,6 +2,16 @@
   "name": "@yss-ui/theme",
   "version": "1.0.3",
   "description": "YSS UI 主题包",
+  "license": "MIT",
+  "homepage": "https://github.com/iamyancong/yss-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iamyancong/yss-ui.git",
+    "directory": "packages/theme"
+  },
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
@@ -14,7 +24,7 @@
     }
   },
   "sideEffects": false,
-  "files": ["dist", "styles"],
+  "files": ["dist"],
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"

@@ -2,6 +2,14 @@
 
 `@yss-ui/create` 与别名包 `create-yss-app` 版本同步，共用本更新日志。
 
+## v1.4.1
+
+`2026-11-30`
+
+### 🔧 Chore
+
+- **npm 包元数据补齐**：`package.json` 补充 `license`、`homepage`、`repository`（含 `directory`）与 `bugs` 字段，便于在 npm 页面跳转源码与反馈问题；无运行时代码变更。
+
 ## v1.4.0
 
 `2026-11-18`

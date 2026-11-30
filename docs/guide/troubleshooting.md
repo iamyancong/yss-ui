@@ -60,7 +60,7 @@ const AButton = Button;
 
 **原因**：未正确配置 Less 全局变量注入。
 
-**解决方案**：确认 `vite.config.ts` 中 `preprocessorOptions.less` 配置了 `additionalData` 或 `modifyVars`。样式中使用 `@yss-ui/theme` 提供的 CSS 变量而非硬编码色值。
+**解决方案**：确认 `vite.config.ts` 中 `preprocessorOptions.less` 配置了 `additionalData` 或 `modifyVars`。样式中使用 Ant Design Vue / 组件库 CSS 变量，或在 TS/JS 侧引用 `@yss-ui/theme` 导出的静态设计 Token（`colors`、`spacing`、`typography`），避免硬编码色值。
 
 ### 微前端子应用样式隔离问题
 

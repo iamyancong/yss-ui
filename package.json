@@ -5,6 +5,9 @@
   "private": true,
   "homepage": "https://github.com/iamyancong/yss-ui#readme",
   "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "scripts": {
     "pack:expert": "node scripts/pack/pack-workbuddy-expert.mjs",
     "pack:skills": "node scripts/pack/pack-workbuddy-skills.mjs",

@@ -10,6 +10,17 @@ toc: content
 
 YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 
+## v0.13.3
+
+`2026-11-30`
+
+### 🔧 Chore
+
+- **npm 包元数据补齐**：`package.json` 补充 `license`、`homepage`、`repository`（含 `directory`）与 `bugs` 字段，便于在 npm 页面跳转源码与反馈问题；无运行时代码变更。
+- **索引同步**: 同步 `@yss-ui/components@1.12.3` 的 YFilePreview 加密文档修复相关文档索引。
+
+---
+
 ## v0.13.2
 
 `2026-11-24`
@@ -19,6 +30,7 @@ YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 - **索引同步**: 同步 `@yss-ui/components@1.12.2` 的 YFilePreview 加密文档明文 HTTP 支持与性能优化文档索引。
 
 ---
+
 ## v0.13.1
 
 `2026-11-23`

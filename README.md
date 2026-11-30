@@ -50,7 +50,7 @@
 - 📊 **企业级表格与行内编辑**：基于 `vxe-table 4.x` 深度封装的 `YTable` 与 `YEditTable`，开箱即用支持海量数据虚拟滚动、服务端分页、行拖拽排序、单元格动态校验、下拉选项联动与列设置持久化。
 - 📝 **复杂表单与联动生态**：基于 `@formily/vue 2.x` + Ant Design Vue 深度整合的 `YFormily`，支持 JSON Schema 驱动、字段级异步联动（`x-reactions`）、新增/编辑/查看三态自由切换与自适应网格布局。
 - 📐 **自适应布局 Hooks**：提供 `@yss-ui/hooks`（如 `useTableHeight`、`useTreeHeight` 等），彻底解决中后台复杂嵌套布局中的双滚动条、高度塌陷与视口抖动问题。
-- 🎨 **企业级动态主题**：内置 `@yss-ui/theme`，支持 Ant Design 动态 Token 派生、CSS 变量映射、暗色模式及品牌主色即时切换。
+- 🎨 **统一设计 Token**：`@yss-ui/theme` 提供主色/功能色色板、间距与字体排版等静态设计 Token；暗色等主题切换沿用业务侧 Ant Design Vue `ConfigProvider` 的 `theme` 配置，组件库暂不提供独立的暗色主题或 CSS 变量映射。
 - 🤖 **领先的 AI 原生研发套件**：
   - **Model Context Protocol (MCP)**：官方提供 `@yss-ui/mcp` Server，支持 AI 智能体实时精准检索组件 API 与真实代码示例，拒绝大模型幻觉。
   - **AI Skills 规范注入**：通过 `@yss-ui/skills` 与 `@yss-ui/skills-cli`，一键将组件库开发规范、CRUD 模板与最佳实践注入 Cursor、Claude、Trae 等 AI 辅助工具。
@@ -68,7 +68,7 @@ YSS UI 采用 **pnpm Monorepo** 架构管理各个独立子包，按职责分层
 | `packages/components` | [`@yss-ui/components`](packages/components) | **核心组件库**：包含 YTable、YFormily、YEditTable、YTree、YButton、YCard、YMonaco、YSheet、YEcharts 等组件 |
 | `packages/hooks` | [`@yss-ui/hooks`](packages/hooks) | **组合式 API 库**：`useTableHeight`、`useTreeHeight`、`useFullscreen`、`useLoading`、`usePollingTask`、`useUrlState` 等业务 Hooks |
 | `packages/utils` | [`@yss-ui/utils`](packages/utils) | **通用工具库**：格式化、日期处理、树形转换、Blob 文件下载（`handleBlobResponse`、`downloadBlob`）等 |
-| `packages/theme` | [`@yss-ui/theme`](packages/theme) | **主题与 Token 配置**：CSS 变量、Design Token 派生方案及主题样式规则 |
+| `packages/theme` | [`@yss-ui/theme`](packages/theme) | **静态设计 Token**：提供主色/功能色色板（`colors`）、间距（`spacing`）与字体排版（`typography`）配置 |
 | `packages/mcp` | [`@yss-ui/mcp`](packages/mcp) | **AI MCP 服务**：供智能体按需调用的 Model Context Protocol Server，提供组件文档与 Demo 精准检索 |
 | `packages/skills` | [`@yss-ui/skills`](packages/skills) | **AI 业务技能库**：涵盖 CRUD 规范、Formily 联动、表格开发、主题应用等全流程 AI 指引规范 |
 | `packages/skills-cli` | [`@yss-ui/skills-cli`](packages/skills-cli) | **AI 技能同步工具**：一键将官方 Skills 同步部署至业务项目或个人全局 AI IDE 的命令行工具 |

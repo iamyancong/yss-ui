@@ -101,7 +101,7 @@ export default defineConfig({
             { title: 'SplitPane 分割面板', link: '/components/split-pane' },
             { title: 'Tree 树形控件', link: '/components/tree' },
             { title: 'MonthCalendar 月日历', link: '/components/month-calendar' },
-            { title: 'FilePreview 文件预览', link: '/components/file-preview', frontmatter: { badge: 'v1.9.0' } },
+            { title: 'FilePreview 文件预览', link: '/components/file-preview' /* frontmatter: { badge: 'v1.9.0' } */ },
           ],
         },
         {

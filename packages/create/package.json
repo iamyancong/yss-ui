@@ -2,6 +2,10 @@
   "name": "@yss-ui/create",
   "version": "1.4.0",
   "description": "企业级微应用一键脚手架 CLI",
+  "homepage": "https://github.com/iamyancong/yss-ui#readme",
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "license": "MIT",
   "scripts": {
     "build": "echo 'No build needed for @yss-ui/create'"

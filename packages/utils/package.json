@@ -2,6 +2,16 @@
   "name": "@yss-ui/utils",
   "version": "1.0.6",
   "description": "YSS UI 工具函数包",
+  "license": "MIT",
+  "homepage": "https://github.com/iamyancong/yss-ui#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iamyancong/yss-ui.git",
+    "directory": "packages/utils"
+  },
+  "bugs": {
+    "url": "https://github.com/iamyancong/yss-ui/issues"
+  },
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
