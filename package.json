@@ -173,7 +173,26 @@
   "pnpm": {
     "overrides": {
       "typescript": "^5.6.3",
-      "lodash": ">=4.18.1"
+      "vue": "^3.5.46",
+      "dayjs": "^1.11.23",
+      "lodash": ">=4.18.1",
+      "lodash-es": "^4.18.1",
+      "handlebars@^4": "^4.7.10",
+      "js-yaml@^3": "^3.15.2",
+      "js-yaml@^4": "^4.3.2",
+      "dompurify@^3": "^3.4.17",
+      "postcss@^8": "^8.5.34",
+      "postcss-selector-parser@^6": "^6.1.6",
+      "flatted@^3": "^3.4.2",
+      "immutable@^5": "^5.1.8",
+      "minimatch@^3": "^3.1.5",
+      "minimatch@^9": "^9.0.9",
+      "nanoid@^5": "^5.1.16",
+      "picomatch@^4": "^4.0.7",
+      "compression@^1": "^1.8.2",
+      "@grpc/grpc-js@^1": "^1.14.5",
+      "protobufjs@^7": "^7.6.5",
+      "fflate@0.4.8": "~0.4.9"
     },
     "patchedDependencies": {
       "dumi@2.4.23": "patches/dumi@2.4.23.patch",
