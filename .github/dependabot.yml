@@ -1,6 +1,6 @@
 # Dependabot 版本更新配置（Version updates）。
 # 安全更新（Security updates）需仓库管理员在 Settings → Code security 中开启，不受本文件控制。
-# 提交信息前缀需符合 .commitlintrc.js：type 为 chore / ci，scope 固定为 deps。
+# 提交信息前缀需符合 .commitlintrc.js：type 为 chore / ci，scope 为 deps / deps-dev。
 version: 2
 updates:
   # npm / pnpm workspace：每周一次，minor 与 patch 分组合并为少量 PR，major 单独 PR
@@ -44,21 +44,33 @@ updates:
       # vite 6 会更改库模式默认 CSS 产物名（不再是 style.css），破坏 @yss-ui/components 的 ./dist/style.css 导出，待专门迁移
       - dependency-name: vite
         update-types: ["version-update:semver-major"]
-      # dayjs 1.11.23 与 ant-design-vue 依赖的 dayjs 发生双版本分裂，导致 month-calendar demo 的 Dayjs 类型冲突
+      # vite-plugin-dts 5 与 vitest 3/4 均强绑定 Vite 6 工具链，随 Vite 6 专项迁移一并升级
+      - dependency-name: vite-plugin-dts
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vitest
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@vitest/*"
+        update-types: ["version-update:semver-major"]
+      # stylelint 18 体系（含 stylelint-config-standard 41）与当前 stylelint 15 peer 不兼容，待统一升级
+      - dependency-name: stylelint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "stylelint-config-*"
+        update-types: ["version-update:semver-major"]
+      # dayjs 已通过 pnpm.overrides 统一单实例版本，忽略自动更新防止 Dependabot 局部升锁引发双版本分裂
       - dependency-name: dayjs
         update-types: ["version-update:semver-minor", "version-update:semver-patch"]
-      # vxe-table / vxe-pc-ui 使用经过验证的精确版本，升级需配合 check:registry-artifacts 与回归测试
+      # vxe-table / vxe-pc-ui 为精确锁定版本（改动会触发组件包发版与 check:registry-artifacts），全部由人工升级
       - dependency-name: vxe-table
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: vxe-pc-ui
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # monaco-editor 0.x 的 minor 会调整 ESM 子路径（0.58 已导致类型检查与测试失败），与 monaco-editor-nls 一起人工升级
       - dependency-name: monaco-editor
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: monaco-editor-nls
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # Univer 0.x 预设为精确版本，minor 可能不兼容，人工升级
+      # Univer 0.x 预设为精确锁定版本（改动会触发组件包发版），全部由人工升级
       - dependency-name: "@univerjs/*"
+      # docx-preview 0.x 的 minor 可能不兼容（如 0.3 -> 0.4），人工评估升级
+      - dependency-name: docx-preview
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # dumi / @dumijs/preset-vue 通过 pnpm.patchedDependencies 打了补丁（补丁绑定精确版本），Dependabot 无法更新，需人工升级并重做补丁
       - dependency-name: dumi
