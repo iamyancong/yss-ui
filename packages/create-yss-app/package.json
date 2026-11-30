@@ -1,6 +1,6 @@
 {
   "name": "create-yss-app",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "基于 @yss-ui/create 的微应用创建 CLI 别名包，支持 npm create yss-app",
   "homepage": "https://github.com/iamyancong/yss-ui#readme",
   "bugs": {

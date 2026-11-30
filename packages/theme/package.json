@@ -1,6 +1,6 @@
 {
   "name": "@yss-ui/theme",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "YSS UI 主题包",
   "license": "MIT",
   "homepage": "https://github.com/iamyancong/yss-ui#readme",
@@ -24,7 +24,9 @@
     }
   },
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"
