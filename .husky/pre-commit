@@ -8,6 +8,13 @@ git add public/contributors.json
 echo "🔍 正在运行代码检查和格式化..."
 pnpm lint-staged
 
+# 文档或 Skills 有改动时重新生成 llms 产物（CI 的 validate:docs 会校验其为最新确定性产物）
+if git diff --cached --name-only | grep -qE '^(docs/|packages/skills/)'; then
+  echo "📚 正在同步 llms.txt / llms-full.txt..."
+  pnpm generate:llms
+  git add public/llms.txt public/llms-full.txt
+fi
+
 echo "🛡️ 正在校验首页长期产品定位文案..."
 pnpm test:home-releases
 
