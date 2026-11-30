@@ -126,7 +126,7 @@
     "father": "^4.3.6",
     "fs-extra": "^11.2.0",
     "gsap": "^3.15.0",
-    "happy-dom": "^15.11.7",
+    "happy-dom": "^21.0.4",
     "husky": "^8.0.3",
     "lint-staged": "^15.5.2",
     "monaco-editor": "0.54.0",
