@@ -19,6 +19,10 @@ updates:
       include: scope
     versioning-strategy: increase-if-necessary
     groups:
+      # commitlint 的 cli 与 config 需同版本升级，major 也合并为一个 PR
+      commitlint:
+        patterns:
+          - "@commitlint/*"
       production-dependencies:
         dependency-type: production
         update-types:
@@ -39,9 +43,20 @@ updates:
         update-types: ["version-update:semver-major"]
       # vxe-table / vxe-pc-ui 使用经过验证的精确版本，升级需配合 check:registry-artifacts 与回归测试
       - dependency-name: vxe-table
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: vxe-pc-ui
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # monaco-editor 0.x 的 minor 会调整 ESM 子路径（0.58 已导致类型检查与测试失败），与 monaco-editor-nls 一起人工升级
+      - dependency-name: monaco-editor
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: monaco-editor-nls
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Univer 0.x 预设为精确版本，minor 可能不兼容，人工升级
+      - dependency-name: "@univerjs/*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # dumi / @dumijs/preset-vue 通过 pnpm.patchedDependencies 打了补丁（补丁绑定精确版本），Dependabot 无法更新，需人工升级并重做补丁
+      - dependency-name: dumi
+      - dependency-name: "@dumijs/preset-vue"
       # @formily/antdv 当前最新即为 beta，暂不跟随
       - dependency-name: "@formily/antdv"
 
