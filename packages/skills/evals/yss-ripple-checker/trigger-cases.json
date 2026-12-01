@@ -1,0 +1,42 @@
+{
+  "skill": "yss-ripple-checker",
+  "purpose": "触发行为规约：OpenAPI 契约变更、字段改名与多语言三语词条缺口的全仓涟漪影响面扫描。",
+  "cases": [
+    {
+      "id": "openapi-breaking-ripple",
+      "prompt": "后端 openapi 契约变更把字段改名了，帮我做全仓涟漪影响面分析，找出受影响的表格列和 Formily 字段",
+      "should_trigger": true,
+      "assert": "运行 check-ripple.mjs 对比 openapi 差异并定位全仓引用。"
+    },
+    {
+      "id": "i18n-mirror-gap",
+      "prompt": "多语言字典增删了几个词条，帮我检查简繁英三语词条缺口和涟漪影响",
+      "should_trigger": true,
+      "assert": "运行 check-ripple.mjs --i18n-dir 输出各语种缺失键。"
+    },
+    {
+      "id": "enum-rename-impact",
+      "prompt": "状态枚举调整之后，用脚本扫描一下全仓哪些页面、表单和测试用例受连锁影响",
+      "should_trigger": true,
+      "assert": "通过 --symbol 反查四类影响面并输出精确行号。"
+    },
+    {
+      "id": "near-miss-api-init",
+      "prompt": "初次接入这个查询接口，怎么用 Orval 生成方法和 mutator 响应契约",
+      "should_trigger": false,
+      "assert": "初次接入接口归 api-integration，不触发本 skill。"
+    },
+    {
+      "id": "near-miss-i18n-setup",
+      "prompt": "新建一个微应用模块，国际化字典应该怎么分层命名和自动加载",
+      "should_trigger": false,
+      "assert": "多语言设计规范归 i18n-locale-management，不触发本 skill。"
+    },
+    {
+      "id": "near-miss-scope",
+      "prompt": "提交前帮我检查这次 PR 有没有范围漂移和越界改动",
+      "should_trigger": false,
+      "assert": "范围漂移审计归 yss-scope-creep-detector，不触发本 skill。"
+    }
+  ]
+}

@@ -55,7 +55,10 @@
       "i18n-locale-management",
       "yss-create-microapp",
       "create-yss-app",
-      "yss-frontend-dev"
+      "yss-frontend-dev",
+      "yss-scope-creep-detector",
+      "yss-ripple-checker",
+      "yss-dependency-doctor"
     ],
     "universal": []
   },

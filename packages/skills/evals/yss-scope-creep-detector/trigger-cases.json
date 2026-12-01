@@ -1,0 +1,42 @@
+{
+  "skill": "yss-scope-creep-detector",
+  "purpose": "触发行为规约：提交前与 PR 审查的范围漂移检测与 YSS 架构红线体检。",
+  "cases": [
+    {
+      "id": "pr-scope-creep",
+      "prompt": "帮我做一下提交前体检，看看这次 PR 审查有没有范围漂移和越界改动",
+      "should_trigger": true,
+      "assert": "运行 detect-scope-creep.mjs 评估变更扩散度并列出越界改动。"
+    },
+    {
+      "id": "multi-issue-mix",
+      "prompt": "检查这个分支是不是混改了多个需求，顺便看有没有超过 150 行或误改 mutator",
+      "should_trigger": true,
+      "assert": "识别范围蔓延与架构红线并给出拆分建议。"
+    },
+    {
+      "id": "diff-redline-audit",
+      "prompt": "审查这次 diff 里的架构红线、硬编码色值和大数强转，给出保留或拆分建议",
+      "should_trigger": true,
+      "assert": "通过确定性脚本逐项输出违规清单。"
+    },
+    {
+      "id": "near-miss-commit-msg",
+      "prompt": "帮我把这次改动生成一条符合规范的 commit message 并执行 git commit",
+      "should_trigger": false,
+      "assert": "仅生成提交信息归 frontend-commit，不触发范围漂移检测。"
+    },
+    {
+      "id": "near-miss-ripple",
+      "prompt": "后端 openapi 改了字段名，帮我查一下全仓有哪些表格列和词条缺口",
+      "should_trigger": false,
+      "assert": "契约字段涟漪影响归 yss-ripple-checker，不触发本 skill。"
+    },
+    {
+      "id": "near-miss-deps",
+      "prompt": "帮我体检一下 package.json 里的依赖版本冲突和升级风险",
+      "should_trigger": false,
+      "assert": "依赖体检归 yss-dependency-doctor，不触发本 skill。"
+    }
+  ]
+}

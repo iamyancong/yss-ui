@@ -80,6 +80,9 @@ pnpm sync:skills:ides
 - [Use Polling Task](./use-polling-task.md)：页面级静默轮询调度与失效保护。
 - [Frontend Commit](./frontend-commit.md)：前端项目规范提交，覆盖原子拆分、commitlint 校验与安全提交。
 - [Java Backend Commit](./java-backend-commit.md)：Java 后端项目规范提交，覆盖模块 scope、迁移风险与验证提交。
+- [YSS Scope Creep Detector](./yss-scope-creep-detector.md)：提交前与 PR 审查范围漂移检测及 YSS 架构红线确定性脚本体检。
+- [YSS Ripple Checker](./yss-ripple-checker.md)：OpenAPI 契约变更、字段改名与简繁英三语词条缺口全仓涟漪分析。
+- [YSS Dependency Doctor](./yss-dependency-doctor.md)：微应用 package.json 静态依赖体检与升级风险预演。
 
 ### 🧩 Formily 专项
 

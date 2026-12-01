@@ -1,0 +1,42 @@
+{
+  "skill": "yss-dependency-doctor",
+  "purpose": "触发行为规约：微应用 package.json 静态依赖体检与 @yss-ui/* 升级风险预演。",
+  "cases": [
+    {
+      "id": "pkg-health-check",
+      "prompt": "帮我对这个微应用的 package.json 做一次静态依赖体检，排查未锁版本通配符和重复依赖声明",
+      "should_trigger": true,
+      "assert": "运行 diagnose-deps.mjs 输出分级依赖体检清单。"
+    },
+    {
+      "id": "mobile-cross-dep",
+      "prompt": "检查一下移动端微应用有没有跨端误引 PC 依赖或者直引 Formily UI 包",
+      "should_trigger": true,
+      "assert": "按移动端规则运行依赖诊断并拦阻违规包。"
+    },
+    {
+      "id": "upgrade-preview",
+      "prompt": "准备升级 @yss-ui/components，帮我结合消费契约做一下升级风险预演和旧插件冲突排查",
+      "should_trigger": true,
+      "assert": "运行依赖体检并联动 get_consumption_contract 给出升级核验清单。"
+    },
+    {
+      "id": "near-miss-create-app",
+      "prompt": "帮我用官方脚手架从零初始化一个新的微前端子应用工程",
+      "should_trigger": false,
+      "assert": "初始化工程归 create-yss-app，不触发依赖体检。"
+    },
+    {
+      "id": "near-miss-component-import",
+      "prompt": "YTable 和 Popconfirm 分别应该从哪个包导入",
+      "should_trigger": false,
+      "assert": "组件选型导入归 component-selection-imports，不触发本 skill。"
+    },
+    {
+      "id": "near-miss-scope",
+      "prompt": "帮我检查这次 Git diff 有没有范围漂移或主组件超 150 行",
+      "should_trigger": false,
+      "assert": "范围漂移归 yss-scope-creep-detector，不触发本 skill。"
+    }
+  ]
+}

@@ -208,7 +208,14 @@ export const SKILL_GROUPS = [
       'Add unit tests for this form component',
     ],
     primary: 'frontend-commit',
-    support: ['component-testing', 'commit-linting', 'changelog-generation'],
+    support: [
+      'component-testing',
+      'commit-linting',
+      'changelog-generation',
+      'yss-scope-creep-detector',
+      'yss-ripple-checker',
+      'yss-dependency-doctor',
+    ],
   },
   {
     name: 'yss-docs-i18n',

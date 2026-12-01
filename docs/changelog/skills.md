@@ -10,6 +10,17 @@ toc: content
 
 YSS AI Skills（`@yss-ui/skills`）的版本更新记录。
 
+## v1.15.0
+
+`2026-12-01`
+
+### ✨ Features
+
+- **Tier 2b 确定性脚本工程治理 Skills 三件套 (#92)**：新增 `yss-scope-creep-detector`（提交前与 PR 范围漂移及 YSS 红线脚本体检）、`yss-ripple-checker`（OpenAPI 契约变更、字段改名候选与简繁英三语词条缺口全仓涟漪分析）、`yss-dependency-doctor`（前端/移动端微应用 `package.json` 静态依赖体检与升级风险预演）。
+- **Tier 2b 脚本回归门禁 (#92)**：新增 `scripts/skills/run-skill-script-tests.mjs` 与隔离夹具单测，接入 `pnpm validate:skills`。
+
+---
+
 ## v1.14.3
 
 `2026-11-30`
