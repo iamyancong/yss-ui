@@ -1,10 +1,5 @@
 <template>
-  <div
-    ref="rootElRef"
-    class="y-tree"
-    @vue:mounted="syncTreeVNodeClasses"
-    @vue:updated="syncTreeVNodeClasses"
-  >
+  <div ref="rootElRef" class="y-tree" @vue:mounted="syncTreeVNodeClasses" @vue:updated="syncTreeVNodeClasses">
     <div v-if="hasHeader" class="y-tree__header">
       <slot name="header-left" />
       <slot name="search">
@@ -90,8 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useSlots, useAttrs, type VNode } from 'vue';
-import type { PropType } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useSlots, useAttrs, type Ref, type VNode, PropType } from 'vue';
 import {
   Tree as ATree,
   Input as AInput,
@@ -104,6 +98,7 @@ import {
 import { MoreOutlined } from '@ant-design/icons-vue';
 import type { YTreeActionItem, YTreeFieldNames, YTreeKey } from './types';
 import { useEllipsisTooltip } from './hooks/useEllipsisTooltip';
+import { useTreeScrollSync, type ScrollableTreeInstance } from './hooks/useTreeScrollSync';
 import { useTreeSearch } from './hooks/useTreeSearch';
 import { useLocale } from '../locale/useLocale';
 
@@ -160,26 +155,19 @@ const syncTreeElementClasses = (root: HTMLElement | null | undefined): void => {
     Boolean(el.querySelector(`.${cls}-list, .${cls}-treenode, .${cls}-node-content-wrapper`));
 
   const treeDivs = Array.from(bodyEl.querySelectorAll<HTMLElement>('div')).filter(el =>
-    Array.from(el.classList).some(
-      cls => cls !== 'y-tree' && cls !== 'y-tree__tree' && cls.endsWith('-tree')
-    )
+    Array.from(el.classList).some(cls => cls !== 'y-tree' && cls !== 'y-tree__tree' && cls.endsWith('-tree'))
   );
   const treeRoot =
     treeDivs.find(el =>
       Array.from(el.classList).some(
-        cls =>
-          cls !== 'y-tree' &&
-          cls !== 'y-tree__tree' &&
-          cls.endsWith('-tree') &&
-          isTreePrefixWithSubNodes(el, cls)
+        cls => cls !== 'y-tree' && cls !== 'y-tree__tree' && cls.endsWith('-tree') && isTreePrefixWithSubNodes(el, cls)
       )
     ) ?? treeDivs[0];
   if (!treeRoot) return;
   const treeCandidates = Array.from(treeRoot.classList).filter(
     cls => cls !== 'y-tree' && cls !== 'y-tree__tree' && cls.endsWith('-tree')
   );
-  const treePrefix =
-    treeCandidates.find(cls => isTreePrefixWithSubNodes(treeRoot, cls)) ?? treeCandidates[0];
+  const treePrefix = treeCandidates.find(cls => isTreePrefixWithSubNodes(treeRoot, cls)) ?? treeCandidates[0];
   if (!treePrefix) return;
 
   if (!treeRoot.classList.contains('y-tree__tree')) {
@@ -241,9 +229,7 @@ onMounted(() => {
           const classes = Array.from(m.target.classList);
           const isContentWrapper = classes.some(c => c.endsWith('-node-content-wrapper'));
           if (!isContentWrapper) return false;
-          const isAntSelected = classes.some(
-            c => c !== 'y-tree__node-selected' && c.endsWith('-node-selected')
-          );
+          const isAntSelected = classes.some(c => c !== 'y-tree__node-selected' && c.endsWith('-node-selected'));
           const isYSelected = m.target.classList.contains('y-tree__node-selected');
           return !m.target.classList.contains('y-tree__node-content') || isAntSelected !== isYSelected;
         }
@@ -588,6 +574,14 @@ const handleMoreClick = (key: string | number, node: TreeNode, event: MouseEvent
 
 // 文字省略浮层（按节点 key 维护）
 const { setTextRef, isOverflow } = useEllipsisTooltip(computed(() => !!props.ellipsisTooltip));
+
+// 虚拟滚动容器状态同步（修复 keep-alive / display:none 切换及数据缩减导致的顶部空白错位）
+useTreeScrollSync({
+  rootElRef,
+  treeRef: treeRef as Ref<ScrollableTreeInstance | null>,
+  renderedTreeData,
+  height: computed(() => props.height),
+});
 
 /**
  * Tooltip 鼠标进入延迟时间（秒）

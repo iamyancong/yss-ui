@@ -10,6 +10,16 @@ toc: content
 
 YSS UI 组件库（`@yss-ui/components`）的版本更新记录。
 
+## v1.12.4
+
+`2026-12-01`
+
+### 🐛 Bug Fixes
+
+- **YTree 虚拟滚动状态同步**：修复在 `<keep-alive>` 切页、`display: none` 显隐切换或列表数据缩减后，底层虚拟滚动容器 `scrollTop` 被浏览器重置/截断导致顶部出现大片空白的问题，激活与恢复可见时自动对齐并保留滚动位置（兼容自定义 `ConfigProvider prefixCls`）。
+
+---
+
 ## v1.12.3
 
 `2026-11-30`
