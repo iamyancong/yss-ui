@@ -5,34 +5,19 @@
  */
 
 const http = require('node:http');
-const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
 const { SSEServerTransport } = require('@modelcontextprotocol/sdk/server/sse.js');
-const { ListToolsRequestSchema, CallToolRequestSchema } = require('@modelcontextprotocol/sdk/types.js');
 const { DocStore } = require('./store');
-const { TOOL_DEFINITIONS, handleToolCall } = require('./tools');
+const { TOOL_DEFINITIONS } = require('./tools');
+const { createYssMcpServer } = require('./create-server');
 const { version } = require('../package.json');
 
 /**
  * 创建 MCP Server 逻辑实例。
  * @param {DocStore} store
- * @returns {Server}
+ * @returns {import('@modelcontextprotocol/sdk/server/index.js').Server}
  */
 function createMcpServer(store) {
-  const server = new Server({ name: 'yss-mcp', version }, { capabilities: { tools: {} } });
-
-  server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: TOOL_DEFINITIONS }));
-
-  server.setRequestHandler(CallToolRequestSchema, request => {
-    const { name, arguments: args } = request.params;
-    try {
-      const text = handleToolCall(store, name, args || {});
-      return { content: [{ type: 'text', text }] };
-    } catch (error) {
-      return { content: [{ type: 'text', text: `工具执行失败: ${error.message}` }], isError: true };
-    }
-  });
-
-  return server;
+  return createYssMcpServer(store);
 }
 
 /**

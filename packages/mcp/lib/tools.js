@@ -3,6 +3,15 @@
  */
 
 const { DocStore, needsLocalInstall } = require('./store');
+const { encodeToon } = require('./toon');
+const { normalizePreviewPayload } = require('./preview-validator');
+
+/** 通用可选格式参数定义（默认 markdown，传 toon 返回紧凑表格式）。 */
+const FORMAT_PROP = {
+  type: 'string',
+  enum: ['markdown', 'toon'],
+  description: '返回格式：markdown（默认）或 toon（紧凑表格式，可节省约 45%~60% Context Token）',
+};
 
 /** 工具定义（tools/list 返回的 JSON Schema）。 */
 const TOOL_DEFINITIONS = [
@@ -21,7 +30,7 @@ const TOOL_DEFINITIONS = [
     name: 'list_components',
     description:
       '列出 YSS UI 全部组件、Hooks 与工具函数（名称、说明、文档路径）。生成业务代码前先用它确认组件真实存在，禁止虚构 Y 前缀组件。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { format: FORMAT_PROP }, additionalProperties: false },
   },
   {
     name: 'get_component_docs',
@@ -75,7 +84,7 @@ const TOOL_DEFINITIONS = [
   {
     name: 'list_skills',
     description: '列出全部 YSS UI 开发 Skills（技能规范）及其触发场景描述。',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { format: FORMAT_PROP }, additionalProperties: false },
   },
   {
     name: 'get_skill',
@@ -92,7 +101,8 @@ const TOOL_DEFINITIONS = [
         },
         file: {
           type: 'string',
-          description: '可选：指定读取 references/ 或 scripts/ 下的具体文件相对路径（如 "references/hooks-map.md" 或 "scripts/create.mjs"）',
+          description:
+            '可选：指定读取 references/ 或 scripts/ 下的具体文件相对路径（如 "references/hooks-map.md" 或 "scripts/create.mjs"）',
         },
       },
       required: ['name'],
@@ -121,6 +131,7 @@ const TOOL_DEFINITIONS = [
           enum: ['core', 'all'],
           description: '返回深度：core（默认，仅组件自有核心配置）或 all（含底层第三方库透传配置）',
         },
+        format: FORMAT_PROP,
       },
       required: ['name'],
       additionalProperties: false,
@@ -137,8 +148,47 @@ const TOOL_DEFINITIONS = [
           type: 'string',
           description: '组件或模块名，如 table / button / useUrlState，不传则返回总体大盘',
         },
+        format: FORMAT_PROP,
       },
       additionalProperties: false,
+    },
+  },
+  {
+    name: 'preview_yss_schema',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description:
+      '在支持 MCP Apps（ui://）的宿主（Antigravity / Cursor / Claude 等）内打开交互式 YSS 实时预览卡片，实时渲染并体检 YFormily 三态表单与 YTable 列表配置，支持修改字段后同步回对话上下文；空参调用展示官方交互模板。',
+    _meta: {
+      ui: {
+        resourceUri: 'ui://yss-ui/preview.html',
+      },
+      'ui/resourceUri': 'ui://yss-ui/preview.html',
+      'com.google.antigravity/ui': {
+        entrypoints: [{ type: 'aux_pane', title: 'YSS Preview' }],
+      },
+    },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        type: {
+          type: 'string',
+          enum: ['auto', 'formily', 'table'],
+          description: '预览视图模式：auto（默认自动识别）、formily 或 table',
+        },
+        title: { type: 'string', description: '预览卡片标题' },
+        mode: {
+          type: 'number',
+          enum: [0, 1, 2],
+          description: 'YFormily 表单模式：0 新增、1 编辑、2 查看',
+        },
+        schema: { type: 'object', description: 'YFormily JSON Schema 配置对象' },
+        initialValues: { type: 'object', description: 'YFormily 表单初始值/回显数据' },
+        columns: { type: 'array', description: 'YTable 列定义数组（YTableColumn[]）' },
+        actionConfig: { type: 'object', description: 'YTable 操作列配置（createActionConfig 结构）' },
+        pagination: { description: 'YTable 分页配置对象，或传 false 关闭分页' },
+        dataSource: { type: 'array', description: 'YTable 示例数据行数组' },
+      },
+      additionalProperties: true,
     },
   },
 ];
@@ -191,6 +241,38 @@ const optionalFeatureNotes = (store, ids) => {
 };
 
 /**
+ * 执行工具调用，返回文本与可选的 structuredContent（供 MCP Apps 渲染）。
+ *
+ * @param {DocStore} store 文档索引仓库
+ * @param {string} name 工具名
+ * @param {object} args 工具入参
+ * @returns {{ text: string, structuredContent?: object }} 结构化调用结果
+ */
+function handleToolCallResult(store, name, args = {}) {
+  if (name === 'preview_yss_schema') {
+    const payload = normalizePreviewPayload(args);
+    const errCount = payload.diagnostics.filter(d => d.level === 'error').length;
+    const warnCount = payload.diagnostics.filter(d => d.level === 'warn').length;
+    const summaryLines = [
+      `# YSS UI 交互预览：${payload.title}`,
+      '',
+      `- 当前视图：\`${payload.activeTab}\`（支持在预览卡片中自由切换 Formily 三态 / Table / 代码骨架）`,
+      `- 静态反模式体检：${errCount} 个错误，${warnCount} 个警告`,
+    ];
+    if (payload.diagnostics.length > 0) {
+      summaryLines.push('', '## 体检发现');
+      for (const item of payload.diagnostics) {
+        summaryLines.push(
+          `- [${item.level.toUpperCase()}][${item.code}] ${item.message}${item.fix ? ` 建议：${item.fix}` : ''}`
+        );
+      }
+    }
+    return { text: summaryLines.join('\n'), structuredContent: payload };
+  }
+  return { text: handleToolCall(store, name, args) };
+}
+
+/**
  * 执行工具调用。
  *
  * @param {DocStore} store 文档索引仓库
@@ -201,6 +283,21 @@ const optionalFeatureNotes = (store, ids) => {
 function handleToolCall(store, name, args = {}) {
   switch (name) {
     case 'list_components': {
+      if (args.format === 'toon') {
+        const items = store.index.entries.map(entry => ({
+          id: entry.id,
+          type: entry.type,
+          title: entry.title,
+          category: entry.category || '-',
+          demos: entry.demos.length,
+          coverage: store.getComponentCoveragePct(entry.id) || '-',
+        }));
+        return encodeToon({
+          componentsVersion: store.index.componentsVersion || 'unknown',
+          total: items.length,
+          items,
+        });
+      }
       const groups = {
         component: '## 组件（@yss-ui/components）',
         hook: '## Hooks（@yss-ui/hooks）',
@@ -304,6 +401,17 @@ function handleToolCall(store, name, args = {}) {
     }
 
     case 'list_skills': {
+      if (args.format === 'toon') {
+        const skills = store.index.skills.map(skill => ({
+          name: skill.name,
+          category: skill.category,
+          refs: skill.references?.length || 0,
+          scripts: skill.scripts?.length || 0,
+          localInstall: needsLocalInstall(skill),
+          description: skill.description,
+        }));
+        return encodeToon({ total: skills.length, skills });
+      }
       const byCategory = new Map();
       for (const skill of store.index.skills) {
         if (!byCategory.has(skill.category)) byCategory.set(skill.category, []);
@@ -343,18 +451,16 @@ function handleToolCall(store, name, args = {}) {
       }
 
       if (args.file) {
-        const cleanFile = String(args.file).replace(/^\.?\/+/, '').replace(/\\/g, '/');
+        const cleanFile = String(args.file)
+          .replace(/^\.?\/+/, '')
+          .replace(/\\/g, '/');
         const refTarget = cleanFile.replace(/^references\//, '');
-        const refFile = (skill.references || []).find(
-          r => r.path === cleanFile || r.path === refTarget
-        );
+        const refFile = (skill.references || []).find(r => r.path === cleanFile || r.path === refTarget);
         if (refFile) {
           return `# Skill: ${skill.name} > references/${refFile.path}\n\n${refFile.content}`;
         }
         const scriptTarget = cleanFile.replace(/^scripts\//, '');
-        const scriptFile = (skill.scripts || []).find(
-          s => s.path === cleanFile || s.path === scriptTarget
-        );
+        const scriptFile = (skill.scripts || []).find(s => s.path === cleanFile || s.path === scriptTarget);
         if (scriptFile) {
           const lang = scriptFile.path.split('.').pop() || '';
           return `# Skill: ${skill.name} > scripts/${scriptFile.path} (${scriptFile.size} bytes)\n\n\`\`\`${lang}\n${scriptFile.content}\n\`\`\``;
@@ -432,6 +538,26 @@ function handleToolCall(store, name, args = {}) {
       const isDetailAll = args.detail === 'all';
       const props = Object.values(schema.props || {}).filter(p => isDetailAll || p.isCore);
 
+      if (args.format === 'toon') {
+        const compact = {
+          name: schema.name,
+          file: schema.file,
+          propsCount: schema.propsCount,
+          shownProps: props.length,
+          props: props.map(p => ({
+            name: p.name,
+            tsType: p.tsType || '-',
+            type: p.type || '-',
+            default: p.default || '-',
+            required: Boolean(p.required),
+            desc: p.description || '-',
+          })),
+          emits: (schema.emits || []).map(e => ({ name: e.name, type: e.type || '-', desc: e.description || '-' })),
+          slots: (schema.slots || []).map(s => ({ name: s.name, type: s.type || '-', desc: s.description || '-' })),
+        };
+        return encodeToon(compact) + optionalFeatureNotes(store, [schema.name]);
+      }
+
       const lines = [
         `# ${schema.name} 组件 Schema`,
         '',
@@ -473,6 +599,34 @@ function handleToolCall(store, name, args = {}) {
         return args.component
           ? `未找到模块 "${args.component}" 的测试覆盖率信息。请使用 list_components 确认名称。`
           : '暂无测试覆盖率数据。请在仓库执行 pnpm test:coverage 后重新构建索引。';
+      }
+
+      if (args.format === 'toon') {
+        if (cov.module) {
+          const mod = cov.module;
+          return encodeToon({
+            package: cov.package,
+            name: mod.name,
+            linesPct: mod.lines.pct,
+            branchesPct: mod.branches.pct,
+            functionsPct: mod.functions.pct,
+            testCount: mod.testCount,
+            testFiles: mod.testFiles || [],
+          });
+        }
+        const modules = [];
+        for (const pkg of cov.packages || []) {
+          for (const mod of pkg.modules || []) {
+            modules.push({
+              package: pkg.title,
+              name: mod.name,
+              hasTest: Boolean(mod.hasTest),
+              linesPct: mod.lines.pct,
+              testCount: mod.testCount,
+            });
+          }
+        }
+        return encodeToon({ totalMetrics: cov.totalMetrics || {}, modules });
       }
 
       if (cov.module) {
@@ -525,9 +679,13 @@ function handleToolCall(store, name, args = {}) {
       return lines.join('\n');
     }
 
+    case 'preview_yss_schema': {
+      return handleToolCallResult(store, 'preview_yss_schema', args).text;
+    }
+
     default:
       throw new Error(`未知工具: ${name}`);
   }
 }
 
-module.exports = { TOOL_DEFINITIONS, handleToolCall };
+module.exports = { TOOL_DEFINITIONS, handleToolCall, handleToolCallResult };

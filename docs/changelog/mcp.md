@@ -10,6 +10,17 @@ toc: content
 
 YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 
+## v0.14.0
+
+`2026-12-01`
+
+### 🚀 Features
+
+- **TOON 紧凑响应协议 (#90)**：新增零依赖 TOON 编码器，`list_components`、`get_component_schema`、`list_skills` 与 `get_test_coverage` 支持可选参数 `format: 'toon'`（默认保持 `markdown` 向后兼容），显著降低结构化返回体积。
+- **Vue 3 交互式预览 MCP App (#91)**：统一 stdio 与 HTTP/SSE Server 工厂并声明 `resources` 能力，新增 `preview_yss_schema` 工具与离线单文件资源 `ui://yss-ui/preview.html`（MIME：`text/html;profile=mcp-app`），支持 `YFormily` 三态联动预览、`YTable` 操作列确认模拟、静态反模式体检与标准代码骨架导出。
+
+---
+
 ## v0.13.5
 
 `2026-11-30`

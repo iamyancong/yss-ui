@@ -123,6 +123,9 @@ YSS UI 是基于 Vue 3、Ant Design Vue 与 VXE-Table 的企业级中后台组�
 - yss-create-microapp: https://iamyancong.github.io/yss-ui/skills/yss-create-microapp — 离线脱机环境或网络受限时创建微应用的内置脚本后备，使用本地模板与离线脚本初始化微前端子应用工程；当无法访问外网、无 npm 连通性、网络受限或需直接执行本地脚本搭建子工程时使用。在线正常网络环境首选 create-yss-app，已有工程开发业务页面请使用 yss-frontend-dev。
 - create-yss-app: https://iamyancong.github.io/yss-ui/skills/create-yss-app — 新建或初始化 YSS 微前端微应用工程首选入口，通过官方脚手架与 CLI 交互在线快速生成微前端工程骨架；create yss app scaffold micro-frontend project；当在线从零搭建微应用、新建 qiankun 子应用或运行脚手架创建项目时使用。已有项目开发迭代请转交 yss-frontend-dev，脱机离线创建请改用内部离线方案。
 - yss-frontend-dev: https://iamyancong.github.io/yss-ui/skills/yss-frontend-dev — 开发前端页面、新增或修改前端页面、列表页、表单、微应用业务功能总入口与流程编排器；develop a frontend page。通过状态识别与有限构件分流调度对应专业子 Skill。从零新建空工程项目请使用 create-yss-app，单独维护组件库自身请使用 library 类维护技能。
+- yss-scope-creep-detector: https://iamyancong.github.io/yss-ui/skills/yss-scope-creep-detector — 检查前端业务仓库在提交前或 PR 审查中是否存在范围漂移、越界改动与混改多个需求，并通过内置确定性脚本自动核查主组件超 150 行、误改 mutator 或构建配置、硬编码色值及大数强转等架构红线；仅生成提交信息请用 frontend-commit，常规页面开发不触发本技能。
+- yss-ripple-checker: https://iamyancong.github.io/yss-ui/skills/yss-ripple-checker — 在后端 openapi 契约变更、接口字段改名、状态枚举调整或多语言字典增删后，通过内置确定性脚本执行全仓涟漪影响面分析，定位受影响的表格列、Formily 字段、测试用例与简繁英三语词条缺口；初次接入接口请用 api-integration，编写多语言规范请用 i18n-locale-management。
+- yss-dependency-doctor: https://iamyancong.github.io/yss-ui/skills/yss-dependency-doctor — 对前端或移动端微应用的 package.json 执行静态依赖体检与升级风险预演，通过内置确定性脚本排查跨端误引 PC 依赖、直引 Formily UI 包、未锁版本通配符、重复依赖声明与旧插件冲突，并结合 MCP 消费契约给出升级清单；初始化新工程请用 create-yss-app。
 
 ## 指南
 

@@ -197,6 +197,9 @@ YSS UI 是基于 Vue 3、Ant Design Vue 与 VXE-Table 的企业级中后台组�
 - yss-create-microapp: https://iamyancong.github.io/yss-ui/skills/yss-create-microapp — 离线脱机环境或网络受限时创建微应用的内置脚本后备，使用本地模板与离线脚本初始化微前端子应用工程；当无法访问外网、无 npm 连通性、网络受限或需直接执行本地脚本搭建子工程时使用。在线正常网络环境首选 create-yss-app，已有工程开发业务页面请使用 yss-frontend-dev。
 - create-yss-app: https://iamyancong.github.io/yss-ui/skills/create-yss-app — 新建或初始化 YSS 微前端微应用工程首选入口，通过官方脚手架与 CLI 交互在线快速生成微前端工程骨架；create yss app scaffold micro-frontend project；当在线从零搭建微应用、新建 qiankun 子应用或运行脚手架创建项目时使用。已有项目开发迭代请转交 yss-frontend-dev，脱机离线创建请改用内部离线方案。
 - yss-frontend-dev: https://iamyancong.github.io/yss-ui/skills/yss-frontend-dev — 开发前端页面、新增或修改前端页面、列表页、表单、微应用业务功能总入口与流程编排器；develop a frontend page。通过状态识别与有限构件分流调度对应专业子 Skill。从零新建空工程项目请使用 create-yss-app，单独维护组件库自身请使用 library 类维护技能。
+- yss-scope-creep-detector: https://iamyancong.github.io/yss-ui/skills/yss-scope-creep-detector — 检查前端业务仓库在提交前或 PR 审查中是否存在范围漂移、越界改动与混改多个需求，并通过内置确定性脚本自动核查主组件超 150 行、误改 mutator 或构建配置、硬编码色值及大数强转等架构红线；仅生成提交信息请用 frontend-commit，常规页面开发不触发本技能。
+- yss-ripple-checker: https://iamyancong.github.io/yss-ui/skills/yss-ripple-checker — 在后端 openapi 契约变更、接口字段改名、状态枚举调整或多语言字典增删后，通过内置确定性脚本执行全仓涟漪影响面分析，定位受影响的表格列、Formily 字段、测试用例与简繁英三语词条缺口；初次接入接口请用 api-integration，编写多语言规范请用 i18n-locale-management。
+- yss-dependency-doctor: https://iamyancong.github.io/yss-ui/skills/yss-dependency-doctor — 对前端或移动端微应用的 package.json 执行静态依赖体检与升级风险预演，通过内置确定性脚本排查跨端误引 PC 依赖、直引 Formily UI 包、未锁版本通配符、重复依赖声明与旧插件冲突，并结合 MCP 消费契约给出升级清单；初始化新工程请用 create-yss-app。
 
 ## 指南
 
@@ -10059,6 +10062,203 @@ npx -y @yss-ui/skills-cli@latest sync
    - 在最终交付报告的缺口清单中注明当前未有独立封装 Skill，建议提 issue 追踪。
 2. **工程缺少质量脚本**：
    - 若项目未配置 `type-check` 或 `lint` 脚本，在报告中如实说明，不强行执行报错命令。
+
+---
+
+#### yss-scope-creep-detector
+
+# YSS 变更范围漂移与架构红线审查
+
+## 触发条件
+
+- 准备提交代码、发起 PR / Merge Request 前，需要审计当前 Git diff 是否超出本次需求意图（范围蔓延、混改多 Issue、夹带无关重构）。
+- 需要批量核查本次改动的 `.vue` / `.ts` / `.less` 是否违反 YSS 业务工程红线（`index.vue > 150` 行、直引 `.less`、虚构 `YModal`/`YInput`、误改 `mutator.ts`、大数强转或硬编码色值）。
+- 多轮 AI 协助迭代后，需要给出“保留 / 拆分独立提交 / 回退越界改动”的客观决策建议。
+
+## 不适用场景
+
+- 仅需生成 Conventional Commits 提交信息或修复 commitlint 拦截：使用 `frontend-commit`（组件库自身用 `commit-linting`）。
+- 需要新建页面、拆分组件或编写业务逻辑：使用 `yss-ui-business-page-generation` 或 `page-skeleton`。
+- 需要核查 OpenAPI 字段改名或三语词条联动影响：使用 `yss-ripple-checker`。
+
+## 硬约束（禁止/必须）
+
+- **必须先跑确定性脚本取证**：严禁凭肉眼浏览 diff 拍脑袋下结论，必须优先执行本技能内置脚本 `scripts/detect-scope-creep.mjs` 获取文件扩散评分与结构化违规清单。
+- **脚本零副作用**：内置脚本为纯本地只读检查，不得修改工作区文件、不得访问凭据或网络。
+- **分级处置原则**：
+  - `error` 级红线（`INDEX_VUE_OVER_150_LINES`、`DIRECT_STYLE_IMPORT`、`HALLUCINATED_Y_COMPONENT`）必须阻塞合并并先修复；
+  - 触碰 `mutator` 或 `vite.config` 等敏感文件必须在审查报告顶部显式标红并确认是否有明确授权；
+  - `spreadScore >= 55` 或跨越 3 个以上业务模块时，必须给出按功能边界拆分原子提交的具体方案。
+- **禁止静默回滚他人改动**：发现无关改动时先列清单征得用户确认，不得擅自执行 `git checkout --` 或 `git reset`。
+
+## 标准代码骨架
+
+使用本地已同步的确定性脚本采集工作区或暂存区范围报告：
+
+```bash
+# 1. 扫描当前工作区未提交改动（含未跟踪新文件），输出 JSON 报告
+node .agents/skills/yss-scope-creep-detector/scripts/detect-scope-creep.mjs --json
+
+# 2. 仅扫描已暂存（git add）改动
+node .agents/skills/yss-scope-creep-detector/scripts/detect-scope-creep.mjs --staged --json
+
+# 3. 对比基线分支（如 PR 审查对比 main）
+node .agents/skills/yss-scope-creep-detector/scripts/detect-scope-creep.mjs --base origin/main --json
+```
+
+向用户输出审查结论的标准结构：
+
+```markdown
+### 变更范围与红线体检结论
+- **判定结论**：`CLEAN` / `REVIEW_NEEDED` / `SPLIT_OR_FIX_REQUIRED`（扩散评分 `X/100`）
+- **改动统计**：共 X 个文件，跨 Y 个模块，+A / -D 行
+- **必须修复（Error）**：逐条列出文件、违规码与修复方式
+- **越界/拆分建议**：明确标注哪些文件属于本次需求（Keep）、哪些应拆成独立提交（Split）、哪些建议回退（Revert）
+```
+
+## 交付检查清单
+
+- [ ] 已运行 `scripts/detect-scope-creep.mjs` 获取客观扩散评分与违规清单。
+- [ ] 已逐项核验 `error` 级红线与高危文件（`mutator` / `vite.config` / `package.json`）。
+- [ ] 已对照用户原始需求意图，将每个改动模块归类为「保留 / 拆分 / 需确认」。
+- [ ] 未在未授权情况下擅自丢弃或覆盖工作区代码。
+
+## 失败兜底策略
+
+- 本地未安装技能目录（找不到 `.agents/skills/yss-scope-creep-detector/scripts/detect-scope-creep.mjs`）时，先提示用户运行 `npx -y @yss-ui/skills-cli sync` 安装，严禁自行编造替代脚本。
+- 若目标目录不是 Git 仓库或指定 `--base` 分支不存在，先用只读 `git status` / `git branch -a` 确认正确基线后再重跑脚本。
+
+---
+
+#### yss-ripple-checker
+
+# YSS 契约变更与三语词条涟漪影响面核查
+
+## 触发条件
+
+- 后端更新 `openapi.json`（删除字段、字段改名或变更字段类型）后，需要全仓排查前端哪些业务页面、表格列或表单字段会随之失配。
+- 修改某个状态枚举、公共常量键名或导出符号后，需要一次性找出所有遗漏同步的业务代码、单测与配置文件。
+- 增删页面文案或字典词条后，需要检测 `zh-CN` / `zh-TW` / `en-US` 多语言目录是否存在漏翻或孤儿键。
+
+## 不适用场景
+
+- 首次按 `openapi.json` 生成 Orval 接口并编写列表/表单调用逻辑：使用 `api-integration`。
+- 设计全新的多语言目录结构或微前端 locale 通信方案：使用 `i18n-locale-management`。
+- 审计单次 Git diff 是否混改需求或违反组件行数/色值规范：使用 `yss-scope-creep-detector`。
+
+## 硬约束（禁止/必须）
+
+- **必须先跑脚本建全仓索引**：修改关联文件前，必须先运行 `scripts/check-ripple.mjs` 输出完整的影响点列表（文件路径、行号与分类），禁止凭记忆手工“改两处就收工”。
+- **按四类影响面逐一核对**：
+  1. `columns_or_schema`（`constant.ts` 中的 `YTable` 列 `field`/`dataIndex`、`YFormily` Schema 键名）；
+  2. `business_code`（`.vue` 模板绑定、Hooks 表单回填、计算属性与提交载荷）；
+  3. `i18n`（简繁英三语 JSON 词条镜像键）；
+  4. `test`（单元测试夹具与断言快照）。
+- **大数类型变动专项告警**：若 OpenAPI 对比发现某字段从 `string` 变为 `integer`/`number` 或反向变更，必须重点核查是否涉及雪花 ID / 金额精度防御。
+- **禁止静默忽略三语缺口**：`totalMissingI18n > 0` 时，必须补齐全部语种对应键或明确说明回退策略。
+
+## 标准代码骨架
+
+运行本地确定性涟漪扫描脚本：
+
+```bash
+# 1. 追踪单个或多个改名字段的全仓引用
+node .agents/skills/yss-ripple-checker/scripts/check-ripple.mjs --cwd . --symbol customerNo,auditStatus --json
+
+# 2. 对比新旧 OpenAPI 契约，自动提取破坏性字段并反查前端全仓引用
+node .agents/skills/yss-ripple-checker/scripts/check-ripple.mjs \
+  --cwd ./src \
+  --openapi-old ./openapi.prev.json \
+  --openapi-new ./openapi.json \
+  --json
+
+# 3. 核查多语言目录简繁英三语镜像缺口
+node .agents/skills/yss-ripple-checker/scripts/check-ripple.mjs --i18n-dir ./src/locales --json
+```
+
+输出影响面清单后的标准整改闭环：
+
+```markdown
+1. 先汇总 `openApiChanges` 中被删除/改类型的字段清单；
+2. 按 `columns_or_schema` -> `business_code` -> `i18n` -> `test` 顺序逐文件更新；
+3. 改完后重跑 `check-ripple.mjs` 确认旧字段残留为 0、三语缺口为 0；
+4. 运行项目 `pnpm type-check` 复核无类型失配。
+```
+
+## 交付检查清单
+
+- [ ] 已执行 `scripts/check-ripple.mjs` 列出全部受影响的列配置、表单字段、业务代码与测试。
+- [ ] 已核查并处理 OpenAPI 删除字段与类型变更（含大数精度评估）。
+- [ ] 多语言三语镜像缺口已清零（`totalMissingI18n === 0`）。
+- [ ] 整改完成后已重跑脚本与 `pnpm type-check` 确认无遗漏引用。
+
+## 失败兜底策略
+
+- 本地未同步技能脚本时，提示先执行 `npx -y @yss-ui/skills-cli sync`，禁止临时自写粗糙 grep 脚本替代。
+- 若项目中多语言文件使用 `.ts` 而非 `.json`，先使用 `--symbol` 追踪新增文案键名，再结合 `i18n-locale-management` 核对三语文件结构。
+
+---
+
+#### yss-dependency-doctor
+
+# YSS 微应用依赖体检与升级预演医生
+
+## 触发条件
+
+- 准备升级 `@yss-ui/components`、`@yss-ui/hooks`、`@yss-ui/utils`、`@yss-ui/theme` 或 Vite / Vue 相关依赖前，需要评估破坏性变更与升级检查项。
+- 接手存量微应用或排查构建/样式隔离/移动端打包异常时，需要对 `package.json` 做全面依赖健康度诊断。
+- 需要核查移动端项目是否误引 PC 端包、业务项目是否误装 `@formily/antdv` 或存在 `*`/`latest` 浮动版本。
+
+## 不适用场景
+
+- 从零初始化全新 YSS 微前端工程骨架：使用 `create-yss-app`（离线用 `yss-create-microapp`）。
+- 查询单个组件 Props、Events 或官方文档示例：使用 `component-selection-imports` 或 `@yss-ui/mcp`。
+- 检查单次 Git diff 的代码范围蔓延与组件行数超标：使用 `yss-scope-creep-detector`。
+
+## 硬约束（禁止/必须）
+
+- **纯静态只读体检**：内置脚本仅读取 `package.json`，严禁触碰 `.npmrc`、读取私服鉴权 Token 或在未经确认时执行 `pnpm up` / 改写锁文件。
+- **必须联动 MCP 核对消费契约**：凡体检报告中检出 `@yss-ui/components`，必须调用 `@yss-ui/mcp` 的 `get_consumption_contract({ componentsVersion })` 核对当前版本与目标版本的子路径、peerDependencies 及 `@yss-ui/components/vite` 插件边界；未知版本严禁凭记忆推断新能力。
+- **阻断级依赖违规必须标红**：
+  - 移动端微应用（含 `vant` / `@yss-ui/mobile-formily` / `@capacitor/core`）严禁引入 `@yss-ui/components`、`ant-design-vue`、`vxe-table`；
+  - 业务微应用严禁直接依赖 `@formily/antdv` / `@formily/antd*`；
+  - 严禁在生产项目中使用 `latest`、`*`、`next` 等不可复现浮动版本。
+- **冲突插件零并存**：若启用 `@yss-ui/components/vite` 官方样式隔离插件，必须排查并移除旧版样式前缀/隔离插件。
+
+## 标准代码骨架
+
+运行本地确定性依赖体检脚本：
+
+```bash
+# 1. 自动识别项目形态（PC / Mobile）并输出 JSON 诊断报告
+node .agents/skills/yss-dependency-doctor/scripts/diagnose-deps.mjs --pkg ./package.json --json
+
+# 2. 强制按移动端规则体检
+node .agents/skills/yss-dependency-doctor/scripts/diagnose-deps.mjs --pkg ./package.json --mode mobile --json
+```
+
+标准升级预演报告输出格式：
+
+```markdown
+### 依赖体检与升级预演报告
+- **项目形态**：PC 微应用 / 移动端微应用（结论：`HEALTHY` / `WARNINGS` / `ACTION_REQUIRED`）
+- **阻断项（Error）**：跨端误引 / 直引 Formily UI / 未锁版本清单
+- **告警项（Warn）**：重复依赖 / 旧样式隔离插件冲突
+- **@yss-ui 升级核验**：已结合 `get_consumption_contract` 核对目标版本 exports、peerDependencies 与验证命令
+- **升级后必跑验证**：`pnpm type-check` → `pnpm lint:check` → `pnpm build`
+```
+
+## 交付检查清单
+
+- [ ] 已运行 `scripts/diagnose-deps.mjs` 输出完整分级体检清单。
+- [ ] 已对 `@yss-ui/components` 目标版本调用 `get_consumption_contract` 核对真实契约。
+- [ ] 已明确指出重型按需依赖（Monaco / ECharts / Univer）的首屏分包核验点。
+- [ ] 未在用户确认前擅自升级依赖或改动锁文件。
+
+## 失败兜底策略
+
+- 本地找不到 `scripts/diagnose-deps.mjs` 时，提示先运行 `npx -y @yss-ui/skills-cli sync` 安装技能，禁止编造替代脚本。
+- 若 `@yss-ui/mcp` 当前不可用或目标版本超出本地索引范围，明确告知用户并要求核对目标包 `node_modules/@yss-ui/components/package.json` 的真实 `exports` 字段。
 
 ---
 

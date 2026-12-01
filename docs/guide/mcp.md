@@ -39,15 +39,16 @@ npx -y @yss-ui/skills-cli sync
 
 | 工具 | 用途 |
 | --- | --- |
-| `list_components` | 列出全部组件/Hooks/工具函数，杜绝虚构 Y 前缀组件 |
+| `list_components` | 列出全部组件/Hooks/工具函数，杜绝虚构 Y 前缀组件（支持 `format: toon` 紧凑表格式） |
 | `get_component_docs` | 查询组件 API 章节（props/events/slots/methods）或完整文档 |
 | `get_demo` | 获取官方 Demo 完整源码（如 `formily/modes` 三态切换） |
 | `search_docs` | 中文关键词全文搜索组件文档与 Skills（含 references 参考文档） |
-| `list_skills` / `get_skill` | 浏览并读取开发技能规范，支持通过 `include` 附带或 `file` 精准提取 references 参考文档与 scripts 脚本 |
+| `list_skills` / `get_skill` | 浏览并读取开发技能规范，支持通过 `include` 附带或 `file` 精准提取 references 参考文档与 scripts 脚本（`list_skills` 支持 `format: toon`） |
 | `get_consumption_contract` | 按 `componentsVersion?` 核对单包、入口、Vite 插件与样式契约；未知版本要求读取实际 exports |
 | `get_codegen_rules` | 获取业务代码生成硬规则（样式导入、SFC 结构等，来源 packages/skills/rules/，Markdown 正文） |
-| `get_component_schema` | 获取组件精确 JSON Schema（Props约束/枚举值/默认值/Emits/Slots），防止属性名幻觉 |
-| `get_test_coverage` | 获取组件库自动化测试覆盖率指标与单测文件清单；不传查全库大盘，传参查单模块 |
+| `get_component_schema` | 获取组件精确 JSON Schema（Props约束/枚举值/默认值/Emits/Slots），防止属性名幻觉（支持 `format: toon`） |
+| `get_test_coverage` | 获取组件库自动化测试覆盖率指标与单测文件清单；不传查全库大盘，传参查单模块（支持 `format: toon`） |
+| `preview_yss_schema` | 在支持 MCP Apps（`ui://`）的宿主中打开离线 Vue 3 实时交互预览卡片，渲染并体检 `YFormily` / `YTable` 配置 |
 
 > 索引由 `pnpm mcp:index` 生成（发布时自动执行），数据源与本文档站同源，含 25 个文档条目与 171+ 官方 Demo 源码。组件文档、官方 Demo、Skills 或代码生成规则变更后，发版流水线会重建索引并发布新的 `@yss-ui/mcp`。业务项目通过 `npx -y @yss-ui/mcp` 使用的是 npm 包内的离线快照，不是 yss-ui 仓库工作树。
 
@@ -106,7 +107,7 @@ npx -y @yss-ui/mcp install cursor --global         # Cursor/Antigravity 写全�
 }
 ```
 
-保存后打开 **Settings → Tools & Integrations → MCP**，看到 `yss-ui` 状态为绿色且展开有 10 个工具即接入成功。
+保存后打开 **Settings → Tools & Integrations → MCP**，看到 `yss-ui` 状态为绿色且展开有 11 个工具即接入成功。
 
 ### Codex（CLI / IDE 插件）
 
@@ -153,7 +154,7 @@ claude mcp add yss-ui -- npx -y @yss-ui/mcp
 
 ### 1. 连接层（配置后先看一次）
 
-- Cursor：Settings → MCP 中 `yss-ui` 为绿色，展开可见 10 个工具；
+- Cursor：Settings → MCP 中 `yss-ui` 为绿色，展开可见 11 个工具；
 - Codex：会话中输入 `/mcp`，列表出现 `yss-ui` 及工具清单；
 - Claude Code：`claude mcp list` 显示 `yss-ui: connected`；
 - Antigravity：MCP Servers 面板显示 `yss-ui` 及工具数量。
