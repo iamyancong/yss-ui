@@ -1,6 +1,6 @@
 {
   "name": "cron",
-  "propsCount": 16,
+  "propsCount": 17,
   "props": {
     "modelValue": {
       "name": "modelValue",
@@ -8,6 +8,13 @@
       "tsType": "string",
       "required": false,
       "default": "\"\"",
+      "isCore": true
+    },
+    "resetValue": {
+      "name": "resetValue",
+      "type": "string",
+      "tsType": "string",
+      "required": false,
       "isCore": true
     },
     "disabled": {

@@ -11,8 +11,11 @@ import { YCron } from '@yss-ui/components';
 /** 弹出框是否可见 */
 const popoverVisible = ref(false);
 
-/** Cron 表达式 */
-const cronValue = ref('0 0 12 * * ?');
+/** 重置时恢复每天 12 点。 */
+const defaultCronValue = '0 0 12 * * ? *';
+
+/** 已确认的 Cron 表达式。 */
+const cronValue = ref(defaultCronValue);
 
 /** 临时表达式（编辑中） */
 const tempCronValue = ref('');
@@ -57,7 +60,7 @@ const displayValue = computed(() => cronValue.value);
     >
       <template #content>
         <div class="cron-popover-content">
-          <YCron v-model="tempCronValue" />
+          <YCron v-model="tempCronValue" :reset-value="defaultCronValue" />
           <div class="cron-popover-footer">
             <Button size="small" @click="handleCancel">取消</Button>
             <Button type="primary" size="small" @click="handleConfirm">确定</Button>

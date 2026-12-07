@@ -78,6 +78,9 @@ export interface YCronProps {
    */
   modelValue?: string;
 
+  /** 点击重置时恢复的 Cron 表达式，省略时恢复组件默认值。 */
+  resetValue?: string;
+
   /**
    * 是否禁用
    * @default false

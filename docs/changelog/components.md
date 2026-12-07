@@ -10,6 +10,20 @@ toc: content
 
 YSS UI 组件库（`@yss-ui/components`）的版本更新记录。
 
+## v1.13.0
+
+`2026-12-07`
+
+### ✨ Features
+
+- **YCron**：新增 `resetValue`，支持在点击「重置」时恢复调用方配置的 Cron 表达式。省略该配置时仍恢复组件默认值。
+
+### 🐛 Bug Fixes
+
+- **YCron**：修复首次回显或更新 `modelValue` 时丢失日期或星期限制的问题。 [#97](https://github.com/iamyancong/yss-ui/issues/97)
+
+---
+
 ## v1.12.4
 
 `2026-12-01`

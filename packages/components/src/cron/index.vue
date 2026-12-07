@@ -9,31 +9,19 @@ import { CalendarOutlined, ClockCircleOutlined, FieldTimeOutlined } from '@ant-d
 import { useLocale } from '../locale/useLocale';
 import { DIMENSION_CONFIGS, WEEK_OPTIONS, generateOptions, type DayMode } from './constant';
 import { useCronState } from './hooks/useCronState';
-import type { CronDimension } from './types';
+import type { CronDimension, YCronProps } from './types';
 import { copyToClipboard } from '@yss-ui/utils';
 
 defineOptions({ name: 'YCron' });
 
 const { currentLocale } = useLocale('cron');
 
-const props = withDefaults(
-  defineProps<{
-    /** 绑定值（Cron 表达式） */
-    modelValue?: string;
-    /** 是否禁用 */
-    disabled?: boolean;
-    /** 是否显示秒 */
-    showSecond?: boolean;
-    /** 是否显示年 */
-    showYear?: boolean;
-  }>(),
-  {
-    modelValue: '',
-    disabled: false,
-    showSecond: true,
-    showYear: true,
-  }
-);
+const props = withDefaults(defineProps<YCronProps>(), {
+  modelValue: '',
+  disabled: false,
+  showSecond: true,
+  showYear: true,
+});
 
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
@@ -535,7 +523,7 @@ const copyExpression = async () => {
         </Tooltip>
       </div>
       <div class="y-cron__actions">
-        <Button size="small" @click="reset">{{ controls?.reset }}</Button>
+        <Button size="small" @click="reset(resetValue)">{{ controls?.reset }}</Button>
       </div>
     </div>
   </div>

@@ -10,6 +10,16 @@ toc: content
 
 YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 
+## v0.15.0
+
+`2026-12-07`
+
+### 📝 Documentation
+
+- **索引同步**：同步 `YCron` 的 `resetValue` API、下拉面板示例和表达式回显说明。
+
+---
+
 ## v0.14.1
 
 `2026-12-01`

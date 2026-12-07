@@ -2606,6 +2606,8 @@ Cron 表达式可视化编辑器，支持秒/分/时/天/月/年六个维度的�
 ### 在下拉面板中使用
 将组件放入 Popover 下拉面板，模拟类似日期选择器的交互方式，适合表单场景。
 
+通过 `reset-value` 指定点击「重置」时恢复的表达式。在示例中，重置恢复每天 12 点，点击「确定」后才写入外层表单。
+
 <code id="cron-select" src="./demos/cron/select/index.vue"></code>
 
 ## API
@@ -2617,6 +2619,7 @@ YCron 自行维护 Cron 状态与表达式生成逻辑；内部使用 Ant Design
 | 属性名 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | modelValue / v-model | Cron 表达式 | `string` | `''` |
+| resetValue | 点击「重置」时恢复的 Cron 表达式，支持含秒且年份可选的六段或七段表达式，省略时恢复组件默认值 | `string` | `undefined` |
 | disabled | 是否禁用 | `boolean` | `false` |
 | showSecond | 是否显示秒配置 | `boolean` | `true` |
 | showYear | 是否显示年配置 | `boolean` | `true` |

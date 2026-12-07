@@ -32,6 +32,46 @@ describe('YCron 组件测试', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['0 0 12 * * ? *']);
   });
 
+  it.each([
+    ['0 0 9 15 * ? *', '指定日期'],
+    ['0 0 9 ? * 2 *', '指定星期'],
+  ])('回显 %s 时保留日期或星期条件', async (expression, modeLabel) => {
+    const wrapper = mountCron({ props: { modelValue: expression } });
+
+    expect(wrapper.get('.y-cron__expression-value').text()).toBe(expression);
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([expression]);
+    await wrapper.findAll('.y-cron__nav-item')[3].trigger('click');
+    expect(wrapper.get('.y-cron__option--selected').text()).toContain(modeLabel);
+
+    await wrapper.setProps({ modelValue: '0 0 9 * * ? *' });
+    expect(wrapper.get('.y-cron__expression-value').text()).toBe('0 0 9 * * ? *');
+    await wrapper.setProps({ modelValue: expression });
+    expect(wrapper.get('.y-cron__expression-value').text()).toBe(expression);
+    expect(wrapper.get('.y-cron__option--selected').text()).toContain(modeLabel);
+  });
+
+  it('使用点击时的 resetValue 重置面板并回传表达式', async () => {
+    const wrapper = mountCron({
+      props: { modelValue: '0 0 9 * * ? *', resetValue: '0 0/5 * * * ? *' },
+    });
+    const resetValue = '0 30 9 ? * MON *';
+    await wrapper.setProps({ resetValue });
+
+    expect(wrapper.get('.y-cron__expression-value').text()).toBe('0 0 9 * * ? *');
+    await wrapper.get('.y-cron__actions button').trigger('click');
+    expect(wrapper.get('.y-cron__expression-value').text()).toBe(resetValue);
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([resetValue]);
+    expect(wrapper.emitted('change')?.at(-1)).toEqual([resetValue]);
+  });
+
+  it('未配置 resetValue 时保留内置重置值', async () => {
+    const wrapper = mountCron({ props: { modelValue: '0 0 9 * * ? *' } });
+
+    await wrapper.get('.y-cron__actions button').trigger('click');
+    expect(wrapper.get('.y-cron__expression-value').text()).toBe('* * * * * ? *');
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual(['* * * * * ? *']);
+  });
+
   describe('维度导航渲染与显隐控制', () => {
     it('默认显示 6 个时间维度项（秒/分/时/天/月/年）', () => {
       const wrapper = mountCron({

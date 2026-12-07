@@ -223,15 +223,23 @@ export const useCronState = (initialValue?: string) => {
    * 解析表达式并更新状态
    */
   const parseExpression = (expression: string): boolean => {
-    return parseCronExpression(expression, cronState.value, { value: dayMode.value });
+    const nextState = createInitialState();
+    const nextDayMode: { value: DayMode } = { value: 'every' };
+    if (!parseCronExpression(expression, nextState, nextDayMode)) return false;
+
+    cronState.value = nextState;
+    dayMode.value = nextDayMode.value;
+    return true;
   };
 
   /**
-   * 重置为默认状态
+   * 重置为指定表达式或组件默认状态
    */
-  const reset = (): void => {
-    cronState.value = createInitialState();
-    dayMode.value = 'every';
+  const reset = (expression?: string): void => {
+    if (!expression || !parseExpression(expression)) {
+      cronState.value = createInitialState();
+      dayMode.value = 'every';
+    }
     activeDimension.value = 'second';
   };
 
