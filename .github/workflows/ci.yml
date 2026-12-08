@@ -138,6 +138,7 @@ jobs:
         with:
           name: workspace-tarballs
           path: tmp/ci-tarballs/*.tgz
+          if-no-files-found: error
           retention-days: 1
 
   verify-package-consumer:

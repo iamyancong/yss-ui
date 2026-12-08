@@ -139,6 +139,8 @@ jobs:
         with:
           name: release-summary
           path: scripts/.release-summary.json
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 1
 
   # 轻量零依赖后置 Job：免 pnpm install（5s 启动），与 export_skills 并行
