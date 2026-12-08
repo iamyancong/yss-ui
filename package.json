@@ -12,6 +12,7 @@
     "pack:expert": "node scripts/pack/pack-workbuddy-expert.mjs",
     "pack:skills": "node scripts/pack/pack-workbuddy-skills.mjs",
     "pack:connector": "node scripts/pack/pack-workbuddy-connector.mjs",
+    "pack:wecom": "node scripts/pack/pack-wecom-knowledge.mjs",
     "pack:assets": "pnpm pack:connector && pnpm pack:skills && pnpm pack:expert",
     "generate:dsh-index": "node scripts/docs/build-dsh-index.mjs",
     "docs:prepare": "node scripts/docs/generateContributors.js && node scripts/docs/generate-home-releases.js && node scripts/skills/sync-skills-docs.js && node scripts/docs/generate-coverage-matrix.js && node scripts/docs/generate-llms.js && node scripts/docs/build-dsh-index.mjs",
