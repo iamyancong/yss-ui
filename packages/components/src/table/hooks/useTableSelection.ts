@@ -12,9 +12,9 @@ export function useTableSelection(props: YTableProps, emit: any, tableRef: Ref<a
   /** 内部主动触发标记，避免内部 emit 触发 watch 导致死循环或多余回流 */
   let isInternalChanging = false;
 
-  /** 获取当前表格唯一键字段名 */
+  /** 获取当前表格唯一键字段名（与 useTableProps 默认 rowConfig.keyField 对齐） */
   const getKeyField = (): string => {
-    return (props.rowConfig as any)?.keyField || 'id';
+    return (props.rowConfig as any)?.keyField || '_X_ROW_KEY';
   };
 
   /**
@@ -99,74 +99,60 @@ export function useTableSelection(props: YTableProps, emit: any, tableRef: Ref<a
     return b.every(k => setA.has(k));
   };
 
+  /** 按 Key 集合以 O(N + M) 从表格全量数据中匹配目标行并更新勾选态 */
+  const applySelectionByKeys = (newKeys: (string | number)[]) => {
+    const xTable = tableRef.value;
+    if (!xTable) return;
+
+    const keyField = getKeyField();
+    const currentRecords = getSelectedRecords();
+    const currentKeys = currentRecords.map(r => r?.[keyField]);
+
+    if (areKeysEqual(newKeys, currentKeys)) return;
+
+    if (!newKeys || newKeys.length === 0) {
+      xTable.clearCheckboxRow?.();
+      return;
+    }
+
+    const fullData = xTable.getTableData?.().fullData || (props.data as any[]) || [];
+    const keySet = new Set(newKeys);
+    const targetRows = fullData.filter((row: any) => keySet.has(row?.[keyField]));
+
+    if (typeof xTable.setCheckboxRow === 'function') {
+      xTable.clearCheckboxRow?.();
+      if (targetRows.length > 0) {
+        xTable.setCheckboxRow(targetRows, true);
+      }
+    }
+  };
+
   /**
-   * 监听外部 selectedRowKeys 受控变动
+   * 监听外部 selectedRowKeys 受控变动（浅拷贝标量键数组，兼容原地变更且无深层开销）
    */
   watch(
-    () => props.selectedRowKeys,
+    () => (props.selectedRowKeys ? props.selectedRowKeys.slice() : undefined),
     newKeys => {
       if (isInternalChanging || newKeys === undefined) return;
-      const xTable = tableRef.value;
-      if (!xTable) return;
-
-      const keyField = getKeyField();
-      const currentRecords = getSelectedRecords();
-      const currentKeys = currentRecords.map(r => r[keyField]);
-
-      if (areKeysEqual(newKeys, currentKeys)) return;
-
-      if (!newKeys || newKeys.length === 0) {
-        xTable.clearCheckboxRow?.();
-        return;
-      }
-
-      // 获取表格全量数据
-      const fullData = xTable.getTableData?.().fullData || (props.data as any[]) || [];
-      const targetRows = fullData.filter((row: any) => newKeys.includes(row[keyField]));
-
-      if (typeof xTable.setCheckboxRow === 'function') {
-        xTable.clearCheckboxRow?.();
-        if (targetRows.length > 0) {
-          xTable.setCheckboxRow(targetRows, true);
-        }
-      }
-    },
-    { deep: true }
+      applySelectionByKeys(newKeys);
+    }
   );
 
   /**
-   * 监听外部 selectedRows 受控变动
+   * 监听外部 selectedRows 受控变动（仅投影行主键列表，避免 deep watch 遍历海量业务字段）
    */
   watch(
-    () => props.selectedRows,
-    newRows => {
-      if (isInternalChanging || newRows === undefined) return;
-      const xTable = tableRef.value;
-      if (!xTable) return;
-
+    () => {
+      if (props.selectedRows === undefined) return undefined;
       const keyField = getKeyField();
-      const newKeys = (newRows || []).map((r: any) => r?.[keyField]).filter((k: any) => k !== undefined);
-      const currentRecords = getSelectedRecords();
-      const currentKeys = currentRecords.map(r => r[keyField]);
-
-      if (areKeysEqual(newKeys, currentKeys)) return;
-
-      if (!newRows || newRows.length === 0) {
-        xTable.clearCheckboxRow?.();
-        return;
-      }
-
-      const fullData = xTable.getTableData?.().fullData || (props.data as any[]) || [];
-      const targetRows = fullData.filter((row: any) => newKeys.includes(row[keyField]));
-
-      if (typeof xTable.setCheckboxRow === 'function') {
-        xTable.clearCheckboxRow?.();
-        if (targetRows.length > 0) {
-          xTable.setCheckboxRow(targetRows, true);
-        }
-      }
+      return (props.selectedRows || [])
+        .map((r: any) => r?.[keyField])
+        .filter((k: any) => k !== undefined && k !== null);
     },
-    { deep: true }
+    newKeys => {
+      if (isInternalChanging || newKeys === undefined) return;
+      applySelectionByKeys(newKeys);
+    }
   );
 
   /**
@@ -196,7 +182,7 @@ export function useTableSelection(props: YTableProps, emit: any, tableRef: Ref<a
   };
 
   /**
-   * 外部调用：设置选中行（支持行数组或 Key 数组）
+   * 外部调用：设置选中行（支持行数组或 Key 数组，使用 Map 索引保持 O(N + M)）
    */
   const setSelection = (rowsOrKeys: any[]) => {
     const xTable = tableRef.value;
@@ -204,11 +190,23 @@ export function useTableSelection(props: YTableProps, emit: any, tableRef: Ref<a
 
     const keyField = getKeyField();
     const fullData = xTable.getTableData?.().fullData || (props.data as any[]) || [];
+    const needsLookup = rowsOrKeys.some(item => !item || typeof item !== 'object');
+    let rowByKey: Map<unknown, any> | undefined;
+    if (needsLookup) {
+      rowByKey = new Map();
+      for (let i = 0; i < fullData.length; i += 1) {
+        const row = fullData[i];
+        const key = row?.[keyField];
+        if (key !== undefined && key !== null && !rowByKey.has(key)) {
+          rowByKey.set(key, row);
+        }
+      }
+    }
 
     const targetRows = rowsOrKeys
       .map((item: any) => {
         if (item && typeof item === 'object') return item;
-        return fullData.find((r: any) => r[keyField] === item);
+        return rowByKey?.get(item);
       })
       .filter(Boolean);
 

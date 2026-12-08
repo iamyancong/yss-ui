@@ -266,6 +266,10 @@ export interface YTableColumn extends Omit<VxeTableDefines.ColumnOptions, 'child
   filters?: any[];
   /** 本地筛选方法（与 vxe-table 对齐） */
   filterMethod?: (params: any) => boolean;
+  /** 筛选重置方法（与 vxe-table 对齐，用于自定义筛选清空 data 状态） */
+  filterResetMethod?: (params: any) => void;
+  /** 筛选复原方法（与 vxe-table 对齐） */
+  filterRecoverMethod?: (params: any) => void;
   /** 是否多选（与 vxe-table 对齐） */
   filterMultiple?: boolean;
   /** 是否字典翻译 */

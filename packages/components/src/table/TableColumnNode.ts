@@ -194,10 +194,11 @@ const TableColumnNode = defineComponent({
       const cellSlot = column.type !== 'action' && field ? pickSlotName(slots, [kebabField, field]) : undefined;
 
       if (column.type === 'action') {
-        columnSlots.default = (scope: any) => {
-          const cfg = ctx.resolveActionConfig(column);
-          const moreSlot = pickSlotName(slots, ['action-more-icon', 'actionMoreIcon']);
-          return h(
+        // 在列渲染阶段解析一次操作列配置，避免 VXE 渲染每一行单元格时重复估算按钮宽度
+        const cfg = ctx.resolveActionConfig(column);
+        const moreSlot = pickSlotName(slots, ['action-more-icon', 'actionMoreIcon']);
+        columnSlots.default = (scope: any) =>
+          h(
             ActionColumn,
             {
               buttons: cfg.buttons as any,
@@ -209,7 +210,6 @@ const TableColumnNode = defineComponent({
             },
             moreSlot ? { more: () => slots[moreSlot]?.() } : undefined
           );
-        };
       } else if (cellSlot) {
         columnSlots.default = (scope: any) =>
           slots[cellSlot]

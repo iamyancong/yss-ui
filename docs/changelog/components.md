@@ -10,6 +10,29 @@ toc: content
 
 YSS UI 组件库（`@yss-ui/components`）的版本更新记录。
 
+## v1.13.1
+
+`2026-12-08`
+
+### 🐛 Bug Fixes
+
+- **YTable 自定义筛选弹层样式溢出修复**：移除全局样式对 `.vxe-table--filter-template` 的 `max-height: 180px !important` 强制截断（保留默认选项列表 `.vxe-table--filter-body` 的 `--y-table-filter-max-height` 约束），并为 `.vxe-table--filter-template` 补齐 `overflow: hidden auto` 与 `box-sizing: border-box`，修复自定义筛选面板内容溢出遮挡底部「筛选/重置」按钮与穿透弹窗边框的问题。
+- **YTable 列归一化与钩子调用加固**：`useNormalizedColumns` 改为不可变浅拷贝末列，不再原地 `delete`/篡改调用方传入的 `columns` 对象；将 `useColumnProps` 内的 `useLocale` 提升至 setup 顶层；`columnDragConfig` 保留并组合业务方传入的 `disabledMethod` / `dragEndMethod`；`useTableSelection` 默认主键对齐 `_X_ROW_KEY`；展开行防抖与拖拽落行高亮定时器补齐卸载清理；`useTableDragScroll` 改为按 `enabled` 按需挂载 `document` 监听器并校验当前表格 DOM 归属，消除多表拖拽串扰。
+
+### ⚡ Performance
+
+- **YTable 横向虚拟滚动与高频渲染优化**：`virtualXConfig` / `virtualYConfig` 内置轻量缓冲与实时渲染默认值（横向 `oSize: 2, preSize: 1, immediate: true`、纵向 `oSize: 0, preSize: 1, immediate: true`）并与业务入参合并，消除按住滚动条快速拖拽时的空白占位闪烁并降低重排频次；新增 `TableColumnsSlot` 隔绝 VXE 滚动重渲染对列节点与插槽签名的重复遍历；缓存顶层与列级操作列宽度计算；`useTableSelection` 改用 `Set`/`Map` O(N + M) 匹配并移除对全量业务行字段的深监听。
+
+### 💄 Styles
+
+- **YTable 主题变量与选择器净化**：移除拖拽手柄全局 `:has()` 选择器（改用 VXE 原生 `.is--drag-cell` 语义类）；将拖拽手柄硬编码蓝色替换为基于 `--primary-color` 的 `color-mix` 动态派生；表头背景与文本色改用语义 CSS 变量并兼容局部 `[data-vxe-ui-theme="dark"]` 暗色容器。
+
+### 📝 Documentation
+
+- **YTable 文档与大数据量筛选 Demo 重构**：修正 `size` 默认值文档为 `'medium'` 并同步虚拟滚动缓冲说明；重构「大数据量+自定义筛选(虚拟列表)」Demo（`shallowRef` + 单占位 `filters` + 统一 `#filter` 插槽 + O(1) 勾选，修复 scoped CSS 穿透与硬编码 `.ant-` 前缀）。
+
+---
+
 ## v1.13.0
 
 `2026-12-07`

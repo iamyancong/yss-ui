@@ -6,19 +6,36 @@ export function useNormalizedColumns(props: { columns: any; autoFlexColumn: any 
   const normalizedColumns = computed(() => {
     const auto = unref(props.autoFlexColumn);
     const inputCols = unref(props.columns) || [];
-    if (!auto) return inputCols;
-    const cols = [...inputCols];
-    const dataCols = cols.filter(
-      (c: any) => !['seq', 'radio', 'checkbox', 'expand', 'drag', 'action'].includes((c as any)?.type as any)
-    );
-    if (!dataCols.length) return cols;
-    const hasFlexible = dataCols.some((c: any) => (c as any)?.width === null);
-    if (hasFlexible) return cols;
-    const last = dataCols[dataCols.length - 1];
-    if (last) {
-      delete (last as any).width;
-      (last as any).minWidth = (last as any).minWidth || 120;
+    if (!auto || !inputCols.length) return inputCols;
+
+    let lastDataIndex = -1;
+    for (let i = 0; i < inputCols.length; i += 1) {
+      const col = inputCols[i] as any;
+      if (['seq', 'radio', 'checkbox', 'expand', 'drag', 'action'].includes(col?.type as any)) {
+        continue;
+      }
+      if (col?.width === null) {
+        return inputCols;
+      }
+      lastDataIndex = i;
     }
+
+    if (lastDataIndex === -1) return inputCols;
+    const last = inputCols[lastDataIndex] as any;
+    if (!last) return inputCols;
+    // 若末列已无 width 且已有 minWidth，直接复用原数组引用，避免无意义重渲染
+    if (last.width === undefined && last.minWidth) {
+      return inputCols;
+    }
+
+    // 仅对末列做不可变浅拷贝，绝不原地 delete/篡改调用方传入的列定义对象
+    const cols = inputCols.slice();
+    const { width: _omittedWidth, ...restLast } = last;
+    void _omittedWidth;
+    cols[lastDataIndex] = {
+      ...restLast,
+      minWidth: last.minWidth || 120,
+    };
     return cols;
   });
   return { normalizedColumns };
@@ -41,6 +58,9 @@ export function useActionColumn(props: {
 }
 
 export function useColumnProps(baseProps: any, resolveActionConfig: (column?: YTableColumn) => YTableActionConfig) {
+  // 在 setup 阶段只调用一次 useLocale，禁止在 render 阶段调用 Composable
+  const { t } = useLocale('table');
+
   const getColumnProps = (column: YTableColumn) => {
     const {
       field,
@@ -80,7 +100,6 @@ export function useColumnProps(baseProps: any, resolveActionConfig: (column?: YT
 
     if (type === 'action') {
       const cfg = resolveActionConfig(column);
-      const { t } = useLocale('table');
       // 为操作列提供稳定的字段名，避免在启用 custom-config.storage 时 vxe 提示缺少 field
       // 若外部已传入 field，则优先使用外部；否则回退为内置固定值
       (colProps as any).field = (colProps as any).field || '__yss_action__';

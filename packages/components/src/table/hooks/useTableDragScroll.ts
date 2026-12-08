@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted, Ref } from 'vue';
+import { onMounted, onUnmounted, watch, type Ref } from 'vue';
 
 /**
  * 表格行拖拽自动滚动 Hook
@@ -60,15 +60,22 @@ export function useTableDragScroll(
   //  事件处理器
   // ────────────────────────────────────────────────────────
 
+  /** 校验事件目标是否归属于当前表格实例，防止同页多个可拖拽表格互相串扰 */
+  const isEventTargetInCurrentTable = (target: EventTarget | null): target is HTMLElement => {
+    if (!(target instanceof HTMLElement)) return false;
+    const tableEl = tableRef.value?.$el as HTMLElement | undefined;
+    if (!tableEl) return false;
+    return tableEl.contains(target);
+  };
+
   /**
    * mousedown / touchstart 处理
-   * 在表格体内部按下时标记为潜在拖拽起点
+   * 在当前表格体内部按下时标记为潜在拖拽起点
    */
   const handleMouseDown = (e: MouseEvent | TouchEvent) => {
-    if (!options.enabled.value) return;
+    if (!options.enabled.value || !isEventTargetInCurrentTable(e.target)) return;
 
-    const target = e.target as HTMLElement;
-    const wrapper = target.closest('.vxe-table--body-wrapper');
+    const wrapper = e.target.closest('.vxe-table--body-wrapper');
     if (wrapper) {
       const innerWrapper = wrapper.querySelector('.vxe-table--body-inner-wrapper') as HTMLElement;
       activeRectContainer = wrapper as HTMLElement;
@@ -86,10 +93,9 @@ export function useTableDragScroll(
    * 可以可靠捕获。标记 isNativeDragging 以切换坐标策略。
    */
   const handleDragStart = (e: DragEvent) => {
-    if (!options.enabled.value) return;
+    if (!options.enabled.value || !isEventTargetInCurrentTable(e.target)) return;
 
-    const target = e.target as HTMLElement;
-    const wrapper = target.closest('.vxe-table--body-wrapper');
+    const wrapper = e.target.closest('.vxe-table--body-wrapper');
     if (wrapper) {
       const innerWrapper = wrapper.querySelector('.vxe-table--body-inner-wrapper') as HTMLElement;
       isNativeDragging = true;
@@ -337,10 +343,16 @@ export function useTableDragScroll(
   };
 
   // ────────────────────────────────────────────────────────
-  //  生命周期：注册 / 注销事件监听
+  //  生命周期：按 enabled 状态按需注册 / 注销事件监听（未开启拖拽时 0 个全局监听）
   // ────────────────────────────────────────────────────────
 
-  onMounted(() => {
+  let isMounted = false;
+  let listenersAttached = false;
+
+  const attachListeners = () => {
+    if (listenersAttached || typeof document === 'undefined') return;
+    listenersAttached = true;
+
     // capture 阶段：确保先于 vxe-table 内部的 stopPropagation 触发
     document.addEventListener('mousedown', handleMouseDown, { capture: true });
     document.addEventListener('touchstart', handleMouseDown, { capture: true, passive: true });
@@ -356,9 +368,12 @@ export function useTableDragScroll(
     document.addEventListener('mouseup', handlePointerEnd);
     document.addEventListener('touchend', handlePointerEnd);
     document.addEventListener('dragend', handleDragEnd, { capture: true });
-  });
+  };
 
-  onUnmounted(() => {
+  const detachListeners = () => {
+    if (!listenersAttached || typeof document === 'undefined') return;
+    listenersAttached = false;
+
     document.removeEventListener('mousedown', handleMouseDown, { capture: true });
     document.removeEventListener('touchstart', handleMouseDown, { capture: true });
     document.removeEventListener('dragstart', handleDragStart, { capture: true });
@@ -372,5 +387,29 @@ export function useTableDragScroll(
     document.removeEventListener('touchend', handlePointerEnd);
     document.removeEventListener('dragend', handleDragEnd, { capture: true });
     stopDrag();
+  };
+
+  watch(
+    () => options.enabled.value,
+    enabled => {
+      if (!isMounted) return;
+      if (enabled) {
+        attachListeners();
+      } else {
+        detachListeners();
+      }
+    }
+  );
+
+  onMounted(() => {
+    isMounted = true;
+    if (options.enabled.value) {
+      attachListeners();
+    }
+  });
+
+  onUnmounted(() => {
+    isMounted = false;
+    detachListeners();
   });
 }

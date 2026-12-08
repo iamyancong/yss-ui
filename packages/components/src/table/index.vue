@@ -1,111 +1,24 @@
-<template>
-  <div
-    class="y-table-wrapper"
-    :class="{
-      'y-table-wrapper--no-data': loadingEmpty,
-      'y-table-wrapper--loading-compact': loadingCompact,
-      'y-table-wrapper--loading-tiny': loadingTiny,
-    }"
-    :style="[wrapperStyleVars, loadingStyleVars]"
-  >
-    <vxe-toolbar
-      v-if="hasToolbar"
-      ref="toolbarRef"
-      :custom="toolbarCustomComputed"
-      :tools="toolbarToolsComputed"
-      :size="toolbarSizeComputed"
-    >
-      <template #buttons>
-        <slot v-if="$slots['toolbar-left']" name="toolbar-left" />
-        <slot v-else name="toolbarLeft" />
-      </template>
-      <template #tools>
-        <slot v-if="$slots['toolbar-right']" name="toolbar-right" />
-        <slot v-else name="toolbarRight" />
-      </template>
-    </vxe-toolbar>
-    <vxe-table
-      v-bind="mergedTableProps"
-      ref="tableRef"
-      :data="displayData"
-      :loading="props.loading"
-      :min-height="getMinimumTableHeight()"
-      class="yss-custom-vxe-table"
-      @current-row-change="handleCurrentRowChange"
-      @cell-click="handleCellClick"
-      @edit-closed="handleEditClosed"
-      @edit-activated="handleEditActivated"
-      @filter-change="handleFilterChange"
-      @row-dragend="handleRowDragend"
-      @checkbox-change="handleCheckboxChange"
-      @checkbox-all="handleCheckboxAll"
-      @scroll="handleActionScroll"
-    >
-      <!-- 行拖拽把手（可选；使用 vxe 内置 drag-sort 展示拖拽图标） -->
-      <vxe-column
-        v-if="rowDragable && showDragHandle"
-        :width="dragHandleWidth"
-        align="center"
-        :resizable="false"
-        :show-overflow="false"
-        drag-sort
-      />
-      <!-- 业务列：递归渲染，children 存在时为 vxe-colgroup，支持任意层级分组表头 -->
-      <TableColumnNode
-        v-for="(column, index) in normalizedColumns"
-        :key="getColumnNodeKey(column, index)"
-        :column="column"
-        :slot-keys="getSlotKeys($slots)"
-      />
-      <!-- 追加操作列（顶层 actionConfig 生效且列中未声明） -->
-      <vxe-column
-        v-if="appendActionColumn"
-        field="__yss_action__"
-        :title="resolveActionConfig().title"
-        :width="resolveActionConfig().width"
-        :align="resolveActionConfig().align || 'center'"
-        :fixed="resolveActionConfig().fixed || 'right'"
-      >
-        <template #default="scope">
-          <ActionColumn
-            :buttons="resolveActionConfig().buttons"
-            :display-limit="resolveActionConfig().displayLimit"
-            :more-render-type="resolveActionConfig().moreRenderType"
-            :more-text="resolveActionConfig().moreText"
-            :close-on-scroll="resolveActionConfig().closeOnScroll !== false"
-            :scope="scope"
-          >
-            <template v-if="$slots['action-more-icon']" #more>
-              <slot name="action-more-icon" />
-            </template>
-            <template v-else-if="$slots.actionMoreIcon" #more>
-              <slot name="actionMoreIcon" />
-            </template>
-          </ActionColumn>
-        </template>
-      </vxe-column>
-    </vxe-table>
-
-    <div
-      v-if="pageable"
-      class="y-table-pagination"
-      @vue:mounted="syncPaginationClasses"
-      @vue:updated="syncPaginationClasses"
-    >
-      <Pagination ref="paginationRef" v-bind="resolvedPagination" :total="computedTotal" @change="handleAntdChange" />
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
 import { useVxeLocale } from '../locale/useVxeLocale';
 useVxeLocale();
 import { Pagination } from 'ant-design-vue';
-import { computed, nextTick, onBeforeUpdate, onMounted, provide, ref, watch, useAttrs, useSlots } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onBeforeUpdate,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  useAttrs,
+  useSlots,
+  watch,
+} from 'vue';
 import type { VxeTablePropTypes } from 'vxe-table';
-import { VxeColumn, VxeTable, VxeToolbar } from 'vxe-table';
-import ActionColumn from './ActionColumn.vue';
-import TableColumnNode, { getColumnNodeKey, getSlotKeys, Y_TABLE_COLUMN_NODE_CONTEXT } from './TableColumnNode';
+import { VxeTable, VxeToolbar } from 'vxe-table';
+import { getSlotKeys, Y_TABLE_COLUMN_NODE_CONTEXT } from './TableColumnNode';
+import TableColumnsSlot from './TableColumnsSlot';
 import { syncPaginationClasses } from './utils/syncPaginationClasses';
 import { useActionColumn, useColumnProps, useNormalizedColumns } from './hooks/useColumns';
 import { useTableEvents } from './hooks/useEvents';
@@ -142,17 +55,25 @@ const props = defineProps(yTableProps);
 // Emits 定义
 const emit = defineEmits<YTableEmits>();
 
-let resizeTimer: any = null;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 /**
  * 处理展开行尺寸变化
  * 增加 60ms 防抖，避免在内容动态加载或折叠动画中高频触发重算
  */
 const handleExpandResize = () => {
-  if (resizeTimer) clearTimeout(resizeTimer);
+  if (resizeTimer !== null) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    resizeTimer = null;
     tableRef.value?.recalculate();
   }, 60);
 };
+
+onBeforeUnmount(() => {
+  if (resizeTimer !== null) {
+    clearTimeout(resizeTimer);
+    resizeTimer = null;
+  }
+});
 
 // 为动态插槽提供显式类型，避免 Volar 将 `#<field>` 误推断为筛选/表头作用域
 defineSlots<Record<string, (props: any) => any>>();
@@ -264,8 +185,6 @@ const rawTableProps = computed(() => ({
 }));
 const mergedTableProps = useStableConfig(() => rawTableProps.value as Record<string, any>);
 
-// 工具栏工具项已由 vxe 内部根据 custom 渲染，无需手动注入
-
 // 列归一化
 const { normalizedColumns } = useNormalizedColumns({
   columns: computed(() => props.columns),
@@ -279,8 +198,9 @@ const { appendActionColumn } = useActionColumn({
   showActionColumn: computed(() => props.showActionColumn),
 } as any);
 
-// 操作列配置合并
-const { resolveActionConfig } = useActionConfigHook(props as any);
+// 操作列配置合并（顶层配置通过 computed 缓存，避免每行及滚动期重复计算按钮宽度）
+const { topActionConfig, resolveActionConfig } = useActionConfigHook(props as any);
+const resolvedTopActionConfig = computed(() => (appendActionColumn.value ? topActionConfig.value : null));
 
 // 获取列配置属性
 const { getColumnProps, getColgroupProps } = useColumnProps(props as any, resolveActionConfig);
@@ -294,13 +214,14 @@ provide(Y_TABLE_COLUMN_NODE_CONTEXT, {
   onExpandResize: handleExpandResize,
 });
 
-// 业务方用 v-if 增删插槽后，列节点已拿到新插槽，但 VXE 表头/表体不会自行重绘；
-// 这里只在插槽集合真的变化时刷新一次列渲染（复用原列对象，列宽、筛选等状态不丢）。
-let lastSlotKeys = getSlotKeys(slots);
+// 缓存当前插槽键签名：
+// 1. 避免在列循环和 VXE 滚动重渲染中反复执行 Object.keys($slots).sort().join('|')；
+// 2. 业务方用 v-if 增删插槽后，在 YTable 更新前刷新签名并通知 VXE 刷新列渲染（保留列宽、筛选等状态）。
+const slotKeysRef = shallowRef(getSlotKeys(slots));
 onBeforeUpdate(() => {
   const nextSlotKeys = getSlotKeys(slots);
-  if (nextSlotKeys === lastSlotKeys) return;
-  lastSlotKeys = nextSlotKeys;
+  if (nextSlotKeys === slotKeysRef.value) return;
+  slotKeysRef.value = nextSlotKeys;
   void nextTick(() => tableRef.value?.refreshColumn?.());
 });
 
@@ -325,7 +246,7 @@ const {
   syncSelection,
 } = useTableSelection(props as any, emit, tableRef);
 
-// 行拖拽自动滚动支持
+// 行拖拽自动滚动支持（按 rowDragable 状态动态挂卸 document 监听）
 useTableDragScroll(tableRef, {
   enabled: computed(() => props.rowDragable === true),
   threshold: 50,
@@ -388,6 +309,71 @@ defineExpose({
   getPaginationInstance: () => paginationRef.value,
 });
 </script>
+
+<template>
+  <div
+    class="y-table-wrapper"
+    :class="{
+      'y-table-wrapper--no-data': loadingEmpty,
+      'y-table-wrapper--loading-compact': loadingCompact,
+      'y-table-wrapper--loading-tiny': loadingTiny,
+    }"
+    :style="[wrapperStyleVars, loadingStyleVars]"
+  >
+    <vxe-toolbar
+      v-if="hasToolbar"
+      ref="toolbarRef"
+      :custom="toolbarCustomComputed"
+      :tools="toolbarToolsComputed"
+      :size="toolbarSizeComputed"
+    >
+      <template #buttons>
+        <slot v-if="$slots['toolbar-left']" name="toolbar-left" />
+        <slot v-else name="toolbarLeft" />
+      </template>
+      <template #tools>
+        <slot v-if="$slots['toolbar-right']" name="toolbar-right" />
+        <slot v-else name="toolbarRight" />
+      </template>
+    </vxe-toolbar>
+    <vxe-table
+      v-bind="mergedTableProps"
+      ref="tableRef"
+      :data="displayData"
+      :loading="props.loading"
+      :min-height="getMinimumTableHeight()"
+      class="yss-custom-vxe-table"
+      @current-row-change="handleCurrentRowChange"
+      @cell-click="handleCellClick"
+      @edit-closed="handleEditClosed"
+      @edit-activated="handleEditActivated"
+      @filter-change="handleFilterChange"
+      @row-dragend="handleRowDragend"
+      @checkbox-change="handleCheckboxChange"
+      @checkbox-all="handleCheckboxAll"
+      @scroll="handleActionScroll"
+    >
+      <TableColumnsSlot
+        :columns="normalizedColumns"
+        :slot-keys="slotKeysRef"
+        :row-dragable="props.rowDragable"
+        :show-drag-handle="props.showDragHandle"
+        :drag-handle-width="props.dragHandleWidth"
+        :append-action-column="appendActionColumn"
+        :top-action-config="resolvedTopActionConfig"
+      />
+    </vxe-table>
+
+    <div
+      v-if="pageable"
+      class="y-table-pagination"
+      @vue:mounted="syncPaginationClasses"
+      @vue:updated="syncPaginationClasses"
+    >
+      <Pagination ref="paginationRef" v-bind="resolvedPagination" :total="computedTotal" @change="handleAntdChange" />
+    </div>
+  </div>
+</template>
 
 <style scoped lang="less">
 @import url('./style.less');

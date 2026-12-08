@@ -66,10 +66,19 @@
   position: fixed;
 }
 
-/* 覆盖筛选下拉面板的选项列表高度限制，避免表格高度较小时限制了下拉列表的展示 */
-.vxe-table--filter-wrapper .vxe-table--filter-body,
-.vxe-table--filter-wrapper .vxe-table--filter-template {
+/* 覆盖默认筛选下拉选项列表的高度限制，避免表格高度较小时限制了默认选项的展示 */
+.vxe-table--filter-wrapper .vxe-table--filter-body {
   max-height: var(--y-table-filter-max-height) !important;
+}
+
+/*
+ * 自定义筛选模板（#filter / #<field>-filter / filterRender）：
+ * 不再用 180px !important 截断 VXE 按表格高度动态计算的 maxHeight 或业务 filterConfig.maxHeight，
+ * 而是补齐 overflow-y: auto 与 border-box，确保内容超高时在模板区内滚动，绝不溢出遮挡底部「筛选/重置」按钮。
+ */
+.vxe-table--filter-wrapper .vxe-table--filter-template {
+  box-sizing: border-box;
+  overflow: hidden auto;
 }
 
 /* ==========================================================
@@ -79,9 +88,9 @@
  * - 绝对居中对齐 + 支持 24px ~ 60px+ 行高 (rowHeight) 边界自适应
  * ========================================================== */
 
-/* 1. 拖拽手柄专用容器：满宽度 + flex 居中 */
-.vxe-cell--wrapper:has(> .vxe-cell--drag-handle),
-.vxe-cell--wrapper:has(> .y-table-drag-handle) {
+/* 1. 拖拽手柄专用容器：直接定位 VXE 拖拽列语义类，避免全局 :has() 影响所有普通单元格样式计算 */
+.vxe-body--column.is--drag-cell .vxe-cell--wrapper,
+.vxe-body--column.col--drag .vxe-cell--wrapper {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -131,9 +140,9 @@
   border: 1px solid rgb(255 255 255 / 90%) !important;
   box-shadow:
     inset 0 1px 1.5px rgb(255 255 255 / 100%),
-    inset 0 -1px 2px rgb(51 113 255 / 8%),
+    inset 0 -1px 2px color-mix(in srgb, var(--primary-color, #3371ff) 8%, transparent),
     0 2px 6px rgb(15 23 42 / 8%),
-    0 1px 2px rgb(51 113 255 / 6%) !important;
+    0 1px 2px color-mix(in srgb, var(--primary-color, #3371ff) 6%, transparent) !important;
   cursor: grab !important;
   user-select: none !important;
   transition:
@@ -187,12 +196,16 @@
   &:hover {
     color: var(--primary-color, #3371ff) !important;
     transform: translateY(-1px) scale(1.08) !important;
-    background: linear-gradient(145deg, rgb(235 240 255 / 98%) 0%, rgb(218 230 255 / 90%) 100%) !important;
-    border-color: rgb(51 113 255 / 40%) !important;
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--primary-color, #3371ff) 10%, #fff) 0%,
+      color-mix(in srgb, var(--primary-color, #3371ff) 18%, #fff) 100%
+    ) !important;
+    border-color: color-mix(in srgb, var(--primary-color, #3371ff) 40%, transparent) !important;
     box-shadow:
       inset 0 1px 1px rgb(255 255 255 / 95%),
-      0 4px 12px rgb(51 113 255 / 22%),
-      0 2px 4px rgb(51 113 255 / 12%) !important;
+      0 4px 12px color-mix(in srgb, var(--primary-color, #3371ff) 22%, transparent),
+      0 2px 4px color-mix(in srgb, var(--primary-color, #3371ff) 12%, transparent) !important;
 
     &::after {
       opacity: 1;
@@ -202,10 +215,14 @@
   &:active {
     cursor: grabbing !important;
     transform: scale(0.94) !important;
-    background: linear-gradient(145deg, rgb(220 230 255 / 98%) 0%, rgb(195 215 255 / 90%) 100%) !important;
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--primary-color, #3371ff) 16%, #fff) 0%,
+      color-mix(in srgb, var(--primary-color, #3371ff) 26%, #fff) 100%
+    ) !important;
     box-shadow:
       inset 0 1px 2px rgb(0 0 0 / 12%),
-      0 2px 8px rgb(51 113 255 / 28%) !important;
+      0 2px 8px color-mix(in srgb, var(--primary-color, #3371ff) 28%, transparent) !important;
   }
 }
 
@@ -241,8 +258,9 @@
   }
 }
 
-/* 5. 暗色模式适配 (Dark Mode) */
-:root[data-prefers-color="dark"] {
+/* 5. 暗色模式适配 (Dark Mode：同时兼容根暗色与局部暗色主题容器) */
+:root[data-prefers-color="dark"],
+[data-vxe-ui-theme="dark"] {
   .vxe-cell--drag-handle,
   .y-table-drag-handle {
     color: var(--vxe-ui-font-color, #94a3b8) !important;
@@ -254,7 +272,11 @@
 
     &:hover {
       color: var(--primary-color, #3371ff) !important;
-      background: linear-gradient(145deg, rgb(30 41 59 / 98%) 0%, rgb(49 46 129 / 60%) 100%) !important;
+      background: linear-gradient(
+        145deg,
+        rgb(30 41 59 / 98%) 0%,
+        color-mix(in srgb, var(--primary-color, #3371ff) 24%, rgb(15 23 42)) 100%
+      ) !important;
       border-color: var(--primary-color, #3371ff) !important;
     }
   }

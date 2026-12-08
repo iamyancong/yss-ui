@@ -150,32 +150,35 @@
 }
 
 :deep(.yss-custom-vxe-table .vxe-table--header-inner-wrapper) {
-  background-color: rgb(245 248 255);
+  background-color: var(--y-table-header-bg, rgb(245 248 255));
 }
 
 /* 自定义表头文字颜色 */
 :deep(.vxe-table .vxe-table--header-wrapper) {
-  color: #11192a;
+  color: var(--y-table-header-color, #11192a);
 }
 
 /* 自定义表格内容文字颜色 */
 :deep(.vxe-table--render-default) {
-  color: #323847;
+  color: var(--y-table-text-color, #323847);
 }
 
 /* ==========================================================
  * 暗色模式适配 (Dark Mode)
- * dumi / yss-ui 通用暗色属性：[data-prefers-color='dark']
- * 恢复 vxe-table 自带的暗色变量替代本组件强行指定的亮色
+ * 同时兼容 dumi 根暗色属性 [data-prefers-color="dark"] 与局部 [data-vxe-ui-theme="dark"]
+ * 恢复 vxe-table 自带的暗色变量替代亮色默认值
  * ========================================================== */
-:root[data-prefers-color="dark"] .y-table-wrapper :deep(.yss-custom-vxe-table .vxe-table--header-inner-wrapper) {
+:root[data-prefers-color="dark"] .y-table-wrapper :deep(.yss-custom-vxe-table .vxe-table--header-inner-wrapper),
+[data-vxe-ui-theme="dark"] .y-table-wrapper :deep(.yss-custom-vxe-table .vxe-table--header-inner-wrapper) {
   background-color: var(--vxe-ui-table-header-background-color);
 }
 
-:root[data-prefers-color="dark"] .y-table-wrapper :deep(.vxe-table .vxe-table--header-wrapper) {
+:root[data-prefers-color="dark"] .y-table-wrapper :deep(.vxe-table .vxe-table--header-wrapper),
+[data-vxe-ui-theme="dark"] .y-table-wrapper :deep(.vxe-table .vxe-table--header-wrapper) {
   color: var(--vxe-ui-table-header-font-color);
 }
 
-:root[data-prefers-color="dark"] .y-table-wrapper :deep(.vxe-table--render-default) {
+:root[data-prefers-color="dark"] .y-table-wrapper :deep(.vxe-table--render-default),
+[data-vxe-ui-theme="dark"] .y-table-wrapper :deep(.vxe-table--render-default) {
   color: var(--vxe-ui-font-color);
 }

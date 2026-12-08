@@ -2712,6 +2712,8 @@ YCron 当前没有公开实例方法。
 
 ### 大数据量+自定义筛选(虚拟列表)
 
+大数据量多列筛选推荐使用 `shallowRef` 托管行数据与列配置，通过统一 `#filter` 插槽复用筛选面板，并在列 `filters` 中仅保留单个轻量状态占位项（`[{ data: { values: [] } }]`）配合 `filterMethod` 与外部虚拟列表候选项，避免横向虚拟滚动期间表头反复遍历海量响应式选项。
+
 <code id="demo-table-column-custom-search" src="./demos/table/column-custom-search/index.vue"></code>
 
 ### 远程分页
@@ -2852,15 +2854,15 @@ YTable 当前基于 `vxe-table@4.19.10`。本文完整记录 YSS 自有 Props、
 | loading | `boolean` | `false` | 表格加载状态。 |
 | showHeader | `boolean` | `true` | 是否显示表头。 |
 | stripe | `boolean` | `false` | 是否显示斑马纹。 |
-| size | `'mini' \| 'small' \| 'medium' \| 'large'` | `'small'` | 表格尺寸（vxe-table 默认 `medium`） |
+| size | `'mini' \| 'small' \| 'medium' \| 'large'` | `'medium'` | 表格尺寸 |
 | border | `boolean \| 'default' \| 'full' \| 'none'` | `true` | 表格边框风格 |
 | showOverflow | `boolean \| 'ellipsis' \| 'title' \| 'tooltip'` | `'tooltip'` | 单元格内容溢出时的显示方式 |
 | showHeaderOverflow | `boolean \| 'ellipsis' \| 'title' \| 'tooltip'` | `'tooltip'` | 表头内容溢出时的显示方式 |
 | rowConfig | `Record<string, any>` | `{ keyField: '_X_ROW_KEY', useKey: true, isCurrent: true, isHover: true }` | 行配置。**默认启用行悬浮和当前行高亮**，可通过 `{ isCurrent: false, isHover: false }` 关闭。（~~height 已废弃，行高配置请改用 cellConfig.height~~） |
 | cellConfig | `Record<string, any>` | `{ height: 36 }` | 单元格配置。内置数据行高（用于代替原废弃的 `rowConfig.height`） |
 | columnConfig | `Record<string, any>` | `{ resizable: true, useKey: true }` | 列配置，默认开启列宽拖拽 |
-| virtualXConfig | `Record<string, any>` | `{ enabled: true, gt: 50 }` | **智能横向虚拟滚动**：超过 50 列自动启用 |
-| virtualYConfig | `Record<string, any>` | `{ enabled: true, gt: 200 }` | **智能纵向虚拟滚动**：超过 200 行自动启用 |
+| virtualXConfig | `Record<string, any>` | `{ enabled: true, gt: 50, oSize: 2, preSize: 1, immediate: true }` | **智能横向虚拟滚动**：超过 50 列自动启用；与用户入参浅合并，轻量缓冲 + 实时渲染兼顾低峰值与零白屏 |
+| virtualYConfig | `Record<string, any>` | `{ enabled: true, gt: 200, oSize: 0, preSize: 1, immediate: true }` | **智能纵向虚拟滚动**：超过 200 行自动启用；与用户入参浅合并，保持最小可视 DOM 矩阵并避免拖拽白屏 |
 | customConfig | `Record<string, any>` | `{}` | 若未传且提供了 `id`，自动启用本地存储 |
 
 #### 废弃兼容属性
@@ -3003,6 +3005,8 @@ const handleBatchDelete = () => {
 | filterable | `boolean` | - | 是否启用筛选功能（配合 `filters` 使用） |
 | filters | `any[]` | - | 筛选配置数组，与 vxe-table 对齐。例如：`[{ label: '选项1', value: 1 }]` |
 | filterMethod | `(params: any) => boolean` | - | 筛选方法。**本地筛选**：定义筛选逻辑，返回 `true` 表示该行通过筛选；**远程筛选**：返回 `() => true` 禁用本地筛选，数据由后端返回。参数包含 `value`、`option`、`row`、`cellValue` 等 |
+| filterResetMethod | `(params: any) => void` | - | 自定义筛选重置回调（与 vxe-table 对齐），在点击「重置」或调用 `clearFilter()` 时清理自定义 `option.data` |
+| filterRecoverMethod | `(params: any) => void` | - | 自定义筛选复原回调（与 vxe-table 对齐） |
 | filterMultiple | `boolean` | `true` | 筛选是否支持多选 |
 | formatter | `(params: any) => string \| number` | - | 单元格内容格式化函数，与 vxe-table 对齐 |
 | isTransform | `boolean` | - | 是否启用字典翻译显示（配合 `optionsMap` 使用） |

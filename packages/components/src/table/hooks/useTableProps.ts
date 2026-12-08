@@ -1,7 +1,7 @@
 import { computed } from 'vue';
 import type { VxeTablePropTypes } from 'vxe-table';
 import { useLocale } from '../../locale/useLocale';
-import type { YTableActionConfig, YTableColumn, YTablePagination } from '../type';
+import type { YTableActionConfig, YTableColumn } from '../type';
 import { calcActionColumnWidth, resolveAdaptiveDisplayLimit } from '../utils/calcActionWidth';
 
 /** YTable 内部 Tooltip 浮层 class，用于隔离 vxe-table 溢出提示定位修复。 */
@@ -32,14 +32,52 @@ const mergeYTableTooltipConfig = <T extends Record<string, any> | undefined>(
   return tooltipConfig;
 };
 
-export function useToolbarConfig(toolbarConfig?: { custom?: boolean }) {
-  const toolbarConfigComputed = computed(() => {
-    const cfg = toolbarConfig || { custom: false };
-    return cfg.custom ? { custom: true } : undefined;
-  });
-  return { toolbarConfigComputed };
-}
+/**
+ * 智能横向虚拟滚动默认配置：
+ * - `oSize: 2, preSize: 1`：在减少切片重排的同时将单次渲染 DOM 矩阵控制在轻量区间（~250 格），避免大缓冲区拖慢单帧峰值；
+ * - `immediate: true`：禁用 VXE 滚动期的空壳占位（`isVNPreEmptyStatus`）与延迟切片，按住滚动条快速拖拽时零白屏、零拖影。
+ */
+export const DEFAULT_VIRTUAL_X_CONFIG: VxeTablePropTypes.VirtualXConfig = {
+  enabled: true,
+  gt: 50,
+  oSize: 2,
+  preSize: 1,
+  immediate: true,
+};
 
+/**
+ * 智能纵向虚拟滚动默认配置：
+ * - `oSize: 0, preSize: 1`：保持最小可视行数，防止行列双大缓冲相乘造成单帧 DOM 爆炸；
+ * - `immediate: true`：消除快速拖拽时的空白占位闪烁。
+ */
+export const DEFAULT_VIRTUAL_Y_CONFIG: VxeTablePropTypes.VirtualYConfig = {
+  enabled: true,
+  gt: 200,
+  oSize: 0,
+  preSize: 1,
+  immediate: true,
+};
+
+/**
+ * 合并用户虚拟滚动配置与组件库默认缓冲策略。
+ * 优先级：用户显式字段 > 废弃 API（scrollX / scrollY） > 组件库默认缓冲配置。
+ *
+ * @param defaults - 默认虚拟滚动配置
+ * @param primary - 新版配置（virtualXConfig / virtualYConfig）
+ * @param legacy - 废弃兼容配置（scrollX / scrollY）
+ * @returns 合并后的虚拟滚动配置对象
+ */
+const mergeVirtualScrollConfig = <T extends Record<string, any>>(defaults: T, primary?: T, legacy?: T): T => ({
+  ...defaults,
+  ...(primary ?? legacy ?? {}),
+});
+
+/**
+ * 构建透传给底层 vxe-table 的标准化属性集合。
+ *
+ * @param props - YTable 组件 Props
+ * @returns 响应式的 vxe-table 属性配置
+ */
 export function useTableProps(props: any) {
   const tableProps = computed(() => {
     const {
@@ -130,46 +168,49 @@ export function useTableProps(props: any) {
             },
           }
         : {}),
-      // 智能虚拟滚动配置 - 超过阈值自动启用
+      // 智能虚拟滚动配置 - 超过阈值自动启用，并与内置缓冲参数合并（允许用户按字段覆盖）
       // 优先级：用户传入 > 废弃 API 兼容 > 默认智能配置
-      virtualXConfig: virtualXConfig || scrollX || { enabled: true, gt: 50 },
-      virtualYConfig: virtualYConfig || scrollY || { enabled: true, gt: 200 },
+      virtualXConfig: mergeVirtualScrollConfig(DEFAULT_VIRTUAL_X_CONFIG, virtualXConfig, scrollX),
+      virtualYConfig: mergeVirtualScrollConfig(DEFAULT_VIRTUAL_Y_CONFIG, virtualYConfig, scrollY),
       rowDragConfig: rowDragable
         ? ({ enabled: true, showIcon: true, ...(rowDragConfig as any) } as VxeTablePropTypes.RowDragConfig)
         : (rowDragConfig as VxeTablePropTypes.RowDragConfig | undefined),
-      // 列拖拽：固定列不允许拖拽（无论表头还是自定义列面板）
-      columnDragConfig: {
-        animation: false, // 关闭拖拽动画以避免分组列拖拽卡顿
-        ...(props as any).columnDragConfig,
-        disabledMethod: (params: any) => {
-          const col = params?.column as { fixed?: any } | undefined;
-          return !!col?.fixed;
-        },
-        dragEndMethod: (params: any) => {
-          const { oldColumn, newColumn, dragColumn } = params || {};
-          const hasFixed = [oldColumn, newColumn, dragColumn].some((c: any) => c && (c.fixed || c.renderFixed));
-          return !hasFixed;
-        },
-      } as VxeTablePropTypes.ColumnDragConfig,
+      // 列拖拽：固定列不允许拖拽（无论表头还是自定义列面板），同时保留业务侧传入的自定义判定钩子
+      columnDragConfig: (() => {
+        const userDragConfig = ((props as any).columnDragConfig || {}) as Record<string, any>;
+        const userDisabledMethod = userDragConfig.disabledMethod;
+        const userDragEndMethod = userDragConfig.dragEndMethod;
+        return {
+          animation: false, // 关闭拖拽动画以避免分组列拖拽卡顿
+          ...userDragConfig,
+          disabledMethod: (params: any) => {
+            const col = params?.column as { fixed?: any } | undefined;
+            if (col?.fixed) return true;
+            return typeof userDisabledMethod === 'function' ? Boolean(userDisabledMethod(params)) : false;
+          },
+          dragEndMethod: (params: any) => {
+            const { oldColumn, newColumn, dragColumn } = params || {};
+            const hasFixed = [oldColumn, newColumn, dragColumn].some((c: any) => c && (c.fixed || c.renderFixed));
+            if (hasFixed) return false;
+            return typeof userDragEndMethod === 'function' ? userDragEndMethod(params) !== false : true;
+          },
+        } as VxeTablePropTypes.ColumnDragConfig;
+      })(),
     };
   });
   return { tableProps };
 }
 
-export function usePagination(initial: YTablePagination, pageable: () => boolean, emit: any) {
-  // 标记参数已使用，避免 linter 警告
-  void pageable;
-  const inner = computed({
-    get: () => initial,
-    set: v => emit('update:pagination', v),
-  });
-  const computedTotal = computed(() => (inner.value.remote ? inner.value.total || 0 : 0));
-  return { innerPagination: inner, computedTotal };
-}
-
+/**
+ * 合并并缓存操作列配置（支持顶层 actionConfig 与列级 actionConfig）。
+ *
+ * @param props - 包含顶层 actionConfig 与列定义的 Props
+ * @returns 顶层缓存配置与列级解析函数
+ */
 export function useActionConfig(props: { actionConfig?: YTableActionConfig; columns?: YTableColumn[] }) {
   const { t, localeName } = useLocale('table');
-  const resolveActionConfig = (column?: YTableColumn): YTableActionConfig => {
+
+  const computeActionConfig = (column?: YTableColumn): YTableActionConfig => {
     const colCfg = (column as any)?.actionConfig as YTableActionConfig | undefined;
     const isEn = localeName.value === 'en-US';
     const mergedButtons = colCfg?.buttons ?? props.actionConfig?.buttons ?? [];
@@ -207,5 +248,14 @@ export function useActionConfig(props: { actionConfig?: YTableActionConfig; colu
     };
     return { ...base, ...(props.actionConfig || {}), ...(colCfg || {}), width, displayLimit };
   };
-  return { resolveActionConfig };
+
+  /** 缓存的顶层操作列配置，避免模板及每行单元格重复计算按钮宽度 */
+  const topActionConfig = computed<YTableActionConfig>(() => computeActionConfig());
+
+  const resolveActionConfig = (column?: YTableColumn): YTableActionConfig => {
+    if (!column) return topActionConfig.value;
+    return computeActionConfig(column);
+  };
+
+  return { topActionConfig, resolveActionConfig };
 }

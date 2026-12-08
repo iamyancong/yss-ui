@@ -2,9 +2,25 @@
   padding: 20px;
 }
 
+.toolbar-actions {
+  display: flex;
+  gap: 10px;
+  margin-right: 10px;
+}
+
+.custom-filter-panel {
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+}
+
 .vxe-table-filter-header {
   padding: 8px;
   border-bottom: 1px solid var(--vxe-ui-border-color, #e8eaec);
+}
+
+.vxe-table-filter-empty {
+  padding: 12px 8px;
 }
 
 .vxe-table-filter-body {
@@ -13,42 +29,54 @@
   list-style: none;
 }
 
-.vxe-table-filter-body .rc-virtual-list-holder {
+/* 穿透 vc-virtual-list 内部滚动容器，使用原生纵向滚动并隐藏冗余自定义轨道 */
+.vxe-table-filter-body :deep(.rc-virtual-list-holder) {
   overflow: hidden auto !important;
 }
 
-.vxe-table-filter-body .rc-virtual-list-scrollbar {
+.vxe-table-filter-body :deep(.rc-virtual-list-scrollbar) {
   display: none;
 }
 
 .vxe-table-filter-option {
-  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 12px;
+  box-sizing: border-box;
   cursor: pointer;
   transition: background-color 0.2s;
 
   &:hover {
     background-color: var(--vxe-ui-layout-hover-background-color, #f5f7fa);
   }
+}
 
-  .filter-option-text {
-    display: inline-block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: middle;
-  }
+.vxe-table-filter-option--all {
+  height: 32px;
+  border-bottom: 1px solid var(--vxe-ui-border-color, #e8eaec);
+}
 
-  /* 让复选框标签占满一行并可缩小，便于文本省略号生效 */
-  .ant-checkbox-wrapper {
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
+.filter-option-checkbox {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
 
-  /* 文本容器允许收缩，触发省略 */
-  .ant-checkbox-wrapper > span:last-child {
-    flex: 1;
-    min-width: 0;
-  }
+/* 兼容自定义 ConfigProvider prefixCls：不硬编码 .ant- 类名，通过子级 span 触发省略号 */
+.filter-option-checkbox :deep(> span:last-child) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-option-text {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
