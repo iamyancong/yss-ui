@@ -1,18 +1,82 @@
 #!/usr/bin/env node
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { x as extractTarball } from 'tar';
 import ts from 'typescript';
 import { assertTableStyleOwnership } from '../shared/check-table-style-ownership.mjs';
 
+const execFileAsync = promisify(execFile);
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMP_PARENT = path.join(ROOT_DIR, 'tmp');
 const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const BUILD_CONCURRENCY = Math.min(4, Math.max(2, os.cpus().length));
+
+/**
+ * 解析命令行传入的预打包 tarball 目录（支持 `--tarballs-dir=<dir>` 或环境变量 `YSS_PREBUILT_TARBALLS_DIR`）。
+ *
+ * @param {string[]} argv 命令行参数
+ * @returns {string | null} 预打包目录绝对路径或 null
+ */
+const resolvePrebuiltTarballsDir = argv => {
+  const flag = argv.slice(2).find(arg => arg.startsWith('--tarballs-dir='));
+  const raw = flag ? flag.slice('--tarballs-dir='.length) : process.env.YSS_PREBUILT_TARBALLS_DIR;
+  return raw ? path.resolve(raw) : null;
+};
+
+/**
+ * 异步执行子进程命令，失败时输出完整 stdout/stderr 便于排查。
+ *
+ * @param {string} command 命令
+ * @param {string[]} args 参数列表
+ * @param {import('node:child_process').ExecFileOptions} [options] 执行选项
+ * @returns {Promise<{ stdout: string, stderr: string }>}
+ */
+const runAsync = async (command, args, options = {}) => {
+  try {
+    const result = await execFileAsync(command, args, {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+      ...options,
+    });
+    if (result.stdout?.trim()) process.stdout.write(result.stdout);
+    if (result.stderr?.trim()) process.stderr.write(result.stderr);
+    return result;
+  } catch (error) {
+    if (error.stdout) process.stdout.write(String(error.stdout));
+    if (error.stderr) process.stderr.write(String(error.stderr));
+    throw error;
+  }
+};
+
+/**
+ * 以固定并发上限执行异步任务列表。
+ *
+ * @template T
+ * @param {Array<() => Promise<T>>} tasks 任务工厂数组
+ * @param {number} concurrency 最大并发数
+ * @returns {Promise<T[]>}
+ */
+const runPool = async (tasks, concurrency) => {
+  const results = new Array(tasks.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < tasks.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await tasks[index]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, worker));
+  return results;
+};
 
 /**
  * 动态解析 Vite CLI 路径，兼顾 monorepo 本地和 CI 独立 pnpm 安装环境。
@@ -179,25 +243,39 @@ const validatePackedManifest = packageDirectory => {
 };
 
 /**
- * 将 workspace 包打成真实 tarball 并解压到消费项目的 node_modules。
+ * 将 workspace 包打成真实 tarball（或复用预打包 tarball）并解压到消费项目的 node_modules。
  *
  * @param {string} packageName 包目录名。
  * @param {string} tempRoot 临时根目录。
  * @param {string} consumerDirectory 消费项目目录。
+ * @param {string | null} [prebuiltTarballsDir] 可选的预打包目录。
  * @returns {Promise<void>}
  */
-const packAndExtract = async (packageName, tempRoot, consumerDirectory) => {
+const packAndExtract = async (packageName, tempRoot, consumerDirectory, prebuiltTarballsDir = null) => {
   const packageRoot = path.join(ROOT_DIR, 'packages', packageName);
   const packDirectory = path.join(tempRoot, 'packs', packageName);
   const extractDirectory = path.join(tempRoot, 'extract', packageName);
   fs.mkdirSync(packDirectory, { recursive: true });
   fs.mkdirSync(extractDirectory, { recursive: true });
 
-  run(PNPM_COMMAND, ['pack', '--pack-destination', packDirectory], { cwd: packageRoot });
-  const tarballs = fs.readdirSync(packDirectory).filter(file => file.endsWith('.tgz'));
-  assert.equal(tarballs.length, 1, `${packageName} 应生成且仅生成一个 tarball`);
+  let tarballPath = null;
+  if (prebuiltTarballsDir && fs.existsSync(prebuiltTarballsDir)) {
+    const matched = fs
+      .readdirSync(prebuiltTarballsDir)
+      .find(file => file.startsWith(`yss-ui-${packageName}-`) && file.endsWith('.tgz'));
+    if (matched) {
+      tarballPath = path.join(prebuiltTarballsDir, matched);
+    }
+  }
 
-  await extractTarball({ file: path.join(packDirectory, tarballs[0]), cwd: extractDirectory });
+  if (!tarballPath) {
+    await runAsync(PNPM_COMMAND, ['pack', '--pack-destination', packDirectory], { cwd: packageRoot });
+    const tarballs = fs.readdirSync(packDirectory).filter(file => file.endsWith('.tgz'));
+    assert.equal(tarballs.length, 1, `${packageName} 应生成且仅生成一个 tarball`);
+    tarballPath = path.join(packDirectory, tarballs[0]);
+  }
+
+  await extractTarball({ file: tarballPath, cwd: extractDirectory });
   const extractedPackage = path.join(extractDirectory, 'package');
   validatePackedManifest(extractedPackage);
 
@@ -460,7 +538,10 @@ globalThis.yssInstallVerified = true;
     path.join(consumerDirectory, 'file-preview.ts'),
     `import { YFilePreview, YFilePreviewModal, useFilePreview } from '@yss-ui/components/file-preview';\nglobalThis.yssFilePreviewConsumer = [YFilePreview, YFilePreviewModal, useFilePreview];\n`
   );
-  fs.writeFileSync(path.join(consumerDirectory, 'file-preview.html'), '<script type="module" src="./file-preview.ts"></script>');
+  fs.writeFileSync(
+    path.join(consumerDirectory, 'file-preview.html'),
+    '<script type="module" src="./file-preview.ts"></script>'
+  );
   fs.writeFileSync(
     path.join(consumerDirectory, 'file-preview.config.mjs'),
     `
@@ -591,121 +672,136 @@ const main = async () => {
   const consumerDirectory = path.join(tempRoot, 'consumer');
   fs.mkdirSync(consumerDirectory, { recursive: true });
 
+  const prebuiltTarballsDir = resolvePrebuiltTarballsDir(process.argv);
   try {
-    for (const packageName of PACKAGE_DIRECTORIES) {
-      await packAndExtract(packageName, tempRoot, consumerDirectory);
-    }
+    await Promise.all(
+      PACKAGE_DIRECTORIES.map(packageName =>
+        packAndExtract(packageName, tempRoot, consumerDirectory, prebuiltTarballsDir)
+      )
+    );
     linkConsumerDependencies(consumerDirectory);
     writeConsumerFixtures(consumerDirectory);
     run(process.execPath, [path.join(consumerDirectory, 'runtime.mjs')], { cwd: consumerDirectory, stdio: 'inherit' });
     assert.ok(fs.existsSync(VITE_CLI), `缺少消费者构建所需的 Vite CLI: ${VITE_CLI}`);
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        consumerDirectory,
-        '--outDir',
-        path.join(tempRoot, 'browser-dist'),
-        '--emptyOutDir',
-        '--logLevel',
-        'error',
-      ],
-      { stdio: 'inherit' }
-    );
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        '--config',
-        'locale.config.mjs',
-        '--outDir',
-        path.join(tempRoot, 'locale-dist'),
-        '--logLevel',
-        'error',
-      ],
-      { cwd: consumerDirectory, stdio: 'inherit' }
-    );
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        '--config',
-        'root.config.mjs',
-        '--outDir',
-        path.join(tempRoot, 'root-dist'),
-        '--logLevel',
-        'error',
-      ],
-      { cwd: consumerDirectory, stdio: 'inherit' }
-    );
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        '--config',
-        'card.config.mjs',
-        '--outDir',
-        path.join(tempRoot, 'card-dist'),
-        '--logLevel',
-        'error',
-      ],
-      { cwd: consumerDirectory, stdio: 'inherit' }
-    );
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        '--config',
-        'install.config.mjs',
-        '--outDir',
-        path.join(tempRoot, 'install-dist'),
-        '--logLevel',
-        'error',
-      ],
-      { cwd: consumerDirectory, stdio: 'inherit' }
-    );
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        '--config',
-        'file-preview.config.mjs',
-        '--outDir',
-        path.join(tempRoot, 'file-preview-dist'),
-        '--logLevel',
-        'error',
-      ],
-      { cwd: consumerDirectory, stdio: 'inherit' }
-    );
+
+    // 阶段 1（未安装可选 peer）：6 个写入各自独立 outDir 的 Vite 构建可控并发执行，显著缩短 CI 耗时
+    const phase1Builds = [
+      () =>
+        runAsync(process.execPath, [
+          VITE_CLI,
+          'build',
+          consumerDirectory,
+          '--outDir',
+          path.join(tempRoot, 'browser-dist'),
+          '--emptyOutDir',
+          '--logLevel',
+          'error',
+        ]),
+      () =>
+        runAsync(
+          process.execPath,
+          [
+            VITE_CLI,
+            'build',
+            '--config',
+            'locale.config.mjs',
+            '--outDir',
+            path.join(tempRoot, 'locale-dist'),
+            '--logLevel',
+            'error',
+          ],
+          { cwd: consumerDirectory }
+        ),
+      () =>
+        runAsync(
+          process.execPath,
+          [
+            VITE_CLI,
+            'build',
+            '--config',
+            'root.config.mjs',
+            '--outDir',
+            path.join(tempRoot, 'root-dist'),
+            '--logLevel',
+            'error',
+          ],
+          { cwd: consumerDirectory }
+        ),
+      () =>
+        runAsync(
+          process.execPath,
+          [
+            VITE_CLI,
+            'build',
+            '--config',
+            'card.config.mjs',
+            '--outDir',
+            path.join(tempRoot, 'card-dist'),
+            '--logLevel',
+            'error',
+          ],
+          { cwd: consumerDirectory }
+        ),
+      () =>
+        runAsync(
+          process.execPath,
+          [
+            VITE_CLI,
+            'build',
+            '--config',
+            'install.config.mjs',
+            '--outDir',
+            path.join(tempRoot, 'install-dist'),
+            '--logLevel',
+            'error',
+          ],
+          { cwd: consumerDirectory }
+        ),
+      () =>
+        runAsync(
+          process.execPath,
+          [
+            VITE_CLI,
+            'build',
+            '--config',
+            'file-preview.config.mjs',
+            '--outDir',
+            path.join(tempRoot, 'file-preview-dist'),
+            '--logLevel',
+            'error',
+          ],
+          { cwd: consumerDirectory }
+        ),
+    ];
+    await runPool(phase1Builds, BUILD_CONCURRENCY);
+
+    // 阶段 2（链接可选 peer @aiden0z/pptx-renderer）：pptx 懒加载构建与 tsc 类型检查并行执行
     for (const dependencyName of Object.keys(OPT_IN_PEERS)) linkOptInPeer(consumerDirectory, dependencyName);
-    run(
-      process.execPath,
-      [
-        VITE_CLI,
-        'build',
-        '--config',
-        'pptx.config.mjs',
-        '--outDir',
-        path.join(tempRoot, 'pptx-dist'),
-        '--logLevel',
-        'error',
-      ],
-      { cwd: consumerDirectory, stdio: 'inherit' }
-    );
+    await Promise.all([
+      runAsync(
+        process.execPath,
+        [
+          VITE_CLI,
+          'build',
+          '--config',
+          'pptx.config.mjs',
+          '--outDir',
+          path.join(tempRoot, 'pptx-dist'),
+          '--logLevel',
+          'error',
+        ],
+        { cwd: consumerDirectory }
+      ),
+      runAsync(PNPM_COMMAND, [
+        'exec',
+        'tsc',
+        '--project',
+        path.join(consumerDirectory, 'tsconfig.json'),
+        '--pretty',
+        'false',
+      ]),
+    ]);
     console.log('Consumer artifacts: ' + tempRoot);
-    run(
-      PNPM_COMMAND,
-      ['exec', 'tsc', '--project', path.join(consumerDirectory, 'tsconfig.json'), '--pretty', 'false'],
-      {
-        stdio: 'inherit',
-      }
-    );
     console.log(
       '✅ 发布包消费验证通过：4 个 tarball 的 Node 入口、Vite 浏览器构建、exports 与类型均可用；locale 三语子路径、根入口/卡片静态闭包、全量安装构建，以及未安装 @aiden0z/pptx-renderer 的 file-preview 与按需启用的 file-preview/pptx 子路径通过。'
     );

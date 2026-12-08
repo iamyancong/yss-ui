@@ -16,44 +16,22 @@ permissions:
   pages: write
   id-token: write
 
+# PR 自动取消旧提交以节省资源；main / dev 主干不中途强杀，防止误取消发版前置 CI 或 Pages 部署
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     name: Code & Style Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 8.10.0
-          run_install: false
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run ESLint & Stylelint
         run: |
@@ -64,75 +42,51 @@ jobs:
   type-check:
     name: TypeScript Type Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 8.10.0
-          run_install: false
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run vue-tsc Type Check
         run: pnpm type-check
 
-  unit-tests:
-    name: Unit & Node Tests
+  skills-security:
+    name: Skills & Security Scan
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 8.10.0
-          run_install: false
+      - name: Verify No Secrets Leakage
+        run: python3 scripts/skills/verify-no-secrets.py
 
-      - name: Get pnpm store directory
-        shell: bash
+      - name: Validate Skills, API Snapshot & AGENTS Size
         run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+          pnpm validate:skills
+          pnpm check:api-snapshot
+          pnpm check:agents-size
 
-      - name: Setup pnpm cache
-        uses: actions/cache@v6
+  unit-tests:
+    name: Unit & Node Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
         with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+          fetch-depth: 0
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
 
       - name: Run Vitest Unit Tests & Node Test Suites
         run: |
@@ -140,111 +94,134 @@ jobs:
           pnpm test:coverage
           pnpm test:node
 
-  skills-security:
-    name: Skills & Security Scan
+      # 上传覆盖率汇总供 docs-build 渲染实时测试覆盖矩阵，修复线上 Pages 长期降级显示 "-" 的问题
+      - name: Upload Coverage Summary Artifact
+        if: ${{ hashFiles('coverage/coverage-summary.json') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
+          retention-days: 1
+
+  # 与 Stage 1 同步在 t=0 启动：一次构建全量 workspace 包并打包 4 个核心发布包 tarball，供下游两个消费验证并行复用
+  build-packages:
+    name: Build Workspace Packages
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 8.10.0
-          run_install: false
+      - name: Build All Workspace Packages
+        run: pnpm build:components
 
-      - name: Get pnpm store directory
-        shell: bash
+      - name: Pack Core Publishable Tarballs
         run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+          mkdir -p tmp/ci-tarballs
+          node - <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const path = require('node:path');
+          const outDir = path.resolve('tmp/ci-tarballs');
+          for (const name of ['utils', 'theme', 'hooks', 'components']) {
+            execFileSync('pnpm', ['pack', '--pack-destination', outDir], {
+              cwd: path.resolve('packages', name),
+              stdio: 'inherit',
+            });
+          }
+          EOF
 
-      - name: Setup pnpm cache
-        uses: actions/cache@v6
+      - name: Upload Core Tarballs Artifact
+        uses: actions/upload-artifact@v7
         with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+          name: workspace-tarballs
+          path: tmp/ci-tarballs/*.tgz
+          retention-days: 1
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Verify No Secrets Leakage
-        run: python3 scripts/skills/verify-no-secrets.py
-
-      - name: Validate Skills & Security Scan
-        run: pnpm validate:skills
-
-      - name: Check API Snapshot Contract
-        run: pnpm check:api-snapshot
-
-  build:
-    name: Build Packages & Docs
-    needs: [lint, type-check, unit-tests, skills-security]
+  verify-package-consumer:
+    name: Verify Package Consumer
+    needs: [build-packages]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Download Core Tarballs Artifact
+        uses: actions/download-artifact@v8
         with:
-          fetch-depth: 0
+          name: workspace-tarballs
+          path: tmp/ci-tarballs
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - name: Test Package Consumer (Prebuilt Tarballs, Concurrent Vite Builds)
+        env:
+          YSS_PREBUILT_TARBALLS_DIR: tmp/ci-tarballs
+        run: pnpm test:package-consumer:built
+
+  # 免 monorepo 根依赖安装：仅恢复 pnpm store 缓存并直接安装消费端真实 tarball
+  verify-consumption-matrix:
+    name: Verify Tarball Consumption Matrix
+    needs: [build-packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node & Warm pnpm Store Cache
+        uses: ./.github/actions/setup-workspace
         with:
-          node-version: 22
+          setup-pnpm: "true"
+          install: "false"
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
+      - name: Download Core Tarballs Artifact
+        uses: actions/download-artifact@v8
         with:
-          version: 8.10.0
-          run_install: false
+          name: workspace-tarballs
+          path: tmp/ci-tarballs
 
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build Components & Test Package Consumer
-        run: |
-          pnpm build:components
-          pnpm test:package-consumer
-
-      - name: Verify Tarball Consumption Matrix
+      - name: Run Real Consumption Matrix (Concurrent Root Styles & File Preview)
+        env:
+          YSS_PREBUILT_TARBALLS_DIR: tmp/ci-tarballs
         run: pnpm test:consumption:built
 
-      - name: Validate Documentation Contract
-        run: pnpm validate:docs
+  # .dumirc.ts 通过 alias 直读源码，不依赖 packages/*/dist；仅依赖 unit-tests 以消费实时 coverage-summary.json
+  docs-build:
+    name: Validate & Build Documentation Site
+    needs: [unit-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Download Coverage Summary Artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-summary
+          path: coverage
 
       - name: Setup GitHub Pages Config
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         id: pages
         uses: actions/configure-pages@v6
 
-      - name: Build Documentation Site
+      - name: Prepare, Validate & Build Documentation Site
         env:
           DOCS_BASE_URL: ${{ steps.pages.outputs.base_url || 'https://iamyancong.github.io/yss-ui' }}
           DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path || '/yss-ui/' }}
-        run: |
-          pnpm prebuild
-          pnpm build
+        run: pnpm build:docs:ci
 
       - name: Upload Pages Artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -254,7 +231,15 @@ jobs:
 
   deploy-docs:
     name: Deploy to GitHub Pages
-    needs: build
+    needs:
+      - lint
+      - type-check
+      - unit-tests
+      - skills-security
+      - build-packages
+      - verify-package-consumer
+      - verify-consumption-matrix
+      - docs-build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     concurrency:
       group: "pages"
@@ -263,6 +248,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

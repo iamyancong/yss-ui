@@ -16,10 +16,15 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: export-skills-sh
+  cancel-in-progress: false
+
 jobs:
   export:
     name: Validate, Export & Sync to yss-ui-skills
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       HAS_DEPLOY_KEY: ${{ secrets.SKILLS_SH_DEPLOY_KEY != '' }}
     steps:

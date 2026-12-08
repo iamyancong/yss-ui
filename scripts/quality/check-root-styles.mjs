@@ -1,11 +1,45 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { gzipSync } from 'node:zlib';
 
-/** 在真实 tarball 消费目录验证无插件、官方插件及显式全量 CSS，保留浏览器验收页面。 */
-export const checkRootStyles = consumer => {
+const execFileAsync = promisify(execFile);
+const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const ROOT_STYLE_MODES = ['plain-button', 'plugin-button', 'full-button', 'plain-table', 'plugin-table'];
+const BUILD_CONCURRENCY = Math.min(4, Math.max(2, cpus().length));
+
+/**
+ * 以固定并发上限执行异步任务列表。
+ *
+ * @template T
+ * @param {Array<() => Promise<T>>} tasks 任务工厂数组
+ * @param {number} concurrency 最大并发数
+ * @returns {Promise<T[]>}
+ */
+const runPool = async (tasks, concurrency) => {
+  const results = new Array(tasks.length);
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < tasks.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await tasks[index]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, tasks.length) }, worker));
+  return results;
+};
+
+/**
+ * 在真实 tarball 消费目录并发验证无插件、官方插件及显式全量 CSS，保留浏览器验收页面。
+ *
+ * @param {string} consumer 消费项目目录
+ * @returns {Promise<void>}
+ */
+export const checkRootStyles = async consumer => {
   writeFileSync(
     join(consumer, 'button-only.js'),
     `import { createApp, h } from 'vue';
@@ -35,8 +69,9 @@ createApp({ setup() {
   ]);
 } }).mount('#app');`
   );
-  const report = {};
-  for (const mode of ['plain-button', 'plugin-button', 'full-button', 'plain-table', 'plugin-table']) {
+
+  // 为 5 个模式分别生成独立配置文件，安全并发构建
+  for (const mode of ROOT_STYLE_MODES) {
     const table = mode.endsWith('table');
     const plugin = mode.startsWith('plugin');
     const full = mode.startsWith('full');
@@ -49,17 +84,35 @@ createApp({ setup() {
       `${full ? "import '@yss-ui/components/style.css';" : ''}\nimport './${table ? 'table' : 'button'}-only.js';`
     );
     writeFileSync(
-      join(consumer, 'root-styles.config.mjs'),
+      join(consumer, `root-styles-${mode}.config.mjs`),
       `
 ${plugin ? "import { yssUi } from '@yss-ui/components/vite';" : ''}
 export default { plugins: [${plugin ? 'yssUi(),' : ''}{name: 'audit-root-styles', generateBundle(_, bundle) {
  this.emitFile({type:'asset',fileName:'audit.json',source:JSON.stringify(Object.fromEntries(Object.values(bundle).filter(item=>item.type==='chunk').map(item=>[item.fileName,{ modules:item.moduleIds, imports:item.imports, css:[...(item.viteMetadata?.importedCss ?? [])], isEntry:item.isEntry }])))});
 }}], build: { outDir: 'dist-${mode}', manifest: true, rollupOptions: { input: '${mode}.html' } } };`
     );
-    execFileSync('pnpm', ['exec', 'vite', 'build', '--config', 'root-styles.config.mjs'], {
-      cwd: consumer,
-      stdio: 'pipe',
-    });
+  }
+
+  await runPool(
+    ROOT_STYLE_MODES.map(mode => async () => {
+      try {
+        await execFileAsync(PNPM_COMMAND, ['exec', 'vite', 'build', '--config', `root-styles-${mode}.config.mjs`], {
+          cwd: consumer,
+          maxBuffer: 16 * 1024 * 1024,
+        });
+      } catch (error) {
+        if (error.stdout) process.stdout.write(String(error.stdout));
+        if (error.stderr) process.stderr.write(String(error.stderr));
+        throw error;
+      }
+    }),
+    BUILD_CONCURRENCY
+  );
+
+  const report = {};
+  for (const mode of ROOT_STYLE_MODES) {
+    const table = mode.endsWith('table');
+    const full = mode.startsWith('full');
     const output = join(consumer, `dist-${mode}`);
     const audit = JSON.parse(readFileSync(join(output, 'audit.json'), 'utf8'));
     const files = new Set();

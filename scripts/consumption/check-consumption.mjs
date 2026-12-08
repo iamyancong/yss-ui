@@ -1,11 +1,12 @@
 import { checkRootStyles } from '../quality/check-root-styles.mjs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import {
   mkdtempSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   writeFileSync,
+  copyFileSync,
   cpSync,
   existsSync,
   statSync,
@@ -13,18 +14,28 @@ import {
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { gzipSync, brotliCompressSync } from 'node:zlib';
 import assert from 'node:assert/strict';
+
+const execFileAsync = promisify(execFile);
+const PNPM_COMMAND = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 
 /** 在工作区外真实安装 tarball；不通过工作区链接证明安装成本。 */
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const targetDirectory = process.argv.slice(2).find(value => !value.startsWith('--'));
 const baseline = process.argv.includes('--baseline');
+const tarballsDirFlag = process.argv.slice(2).find(value => value.startsWith('--tarballs-dir='));
+const prebuiltTarballsDir = tarballsDirFlag
+  ? resolve(tarballsDirFlag.slice('--tarballs-dir='.length))
+  : process.env.YSS_PREBUILT_TARBALLS_DIR
+    ? resolve(process.env.YSS_PREBUILT_TARBALLS_DIR)
+    : null;
 const directory = targetDirectory ? resolve(targetDirectory) : mkdtempSync(join(tmpdir(), 'yss-consumption-'));
 const packs = join(directory, 'tarballs');
 mkdirSync(packs, { recursive: true });
 /** 执行可复现安装和构建，保留失败目录。 */
-const run = (args, cwd) => execFileSync('pnpm', args, { cwd, stdio: 'inherit' });
+const run = (args, cwd) => execFileSync(PNPM_COMMAND, args, { cwd, stdio: 'inherit' });
 const deps = {
   vue: '3.5.20',
   'ant-design-vue': '4.2.6',
@@ -32,11 +43,26 @@ const deps = {
   vite: '6.0.5',
   '@vitejs/plugin-vue': '5.2.4',
 };
+await Promise.all(
+  ['utils', 'theme', 'hooks', 'components'].map(async name => {
+    const prebuilt =
+      prebuiltTarballsDir && existsSync(prebuiltTarballsDir)
+        ? readdirSync(prebuiltTarballsDir).find(file => file.startsWith(`yss-ui-${name}-`) && file.endsWith('.tgz'))
+        : null;
+    if (prebuilt) {
+      copyFileSync(join(prebuiltTarballsDir, prebuilt), join(packs, prebuilt));
+    } else {
+      await execFileAsync(PNPM_COMMAND, ['pack', '--pack-destination', packs], {
+        cwd: join(root, 'packages', name),
+        maxBuffer: 16 * 1024 * 1024,
+      });
+    }
+  })
+);
 for (const name of ['utils', 'theme', 'hooks', 'components']) {
-  run(['pack', '--pack-destination', packs], join(root, 'packages', name));
   deps[`@yss-ui/${name}`] = join(
     packs,
-    readdirSync(packs).find(file => file.startsWith(`yss-ui-${name}-`))
+    readdirSync(packs).find(file => file.startsWith(`yss-ui-${name}-`) && file.endsWith('.tgz'))
   );
 }
 if (baseline) deps['@yss-ui/components'] = '1.6.7';
@@ -170,8 +196,6 @@ writeFileSync(
   )
 );
 
-if (!baseline) checkRootStyles(consumer);
-
 /** @aiden0z/pptx-renderer 是可选 peer：默认安装不带它，不用 pptx 的项目照常构建 file-preview，产物不引用它。 */
 if (!baseline) {
   assert.ok(
@@ -182,20 +206,37 @@ if (!baseline) {
     join(consumer, 'file-preview-only.js'),
     "import { YFilePreview, useFilePreview } from '@yss-ui/components/file-preview';\nglobalThis.yssFilePreview = [YFilePreview, useFilePreview];\n"
   );
-  writeFileSync(join(consumer, 'file-preview-only.html'), '<script type="module" src="/file-preview-only.js"></script>');
+  writeFileSync(
+    join(consumer, 'file-preview-only.html'),
+    '<script type="module" src="/file-preview-only.js"></script>'
+  );
   writeFileSync(
     join(consumer, 'file-preview.config.mjs'),
     "export default { build: { outDir: 'dist-file-preview', rollupOptions: { input: 'file-preview-only.html' } } };\n"
   );
-  execFileSync('pnpm', ['exec', 'vite', 'build', '--config', 'file-preview.config.mjs', '--logLevel', 'error'], {
-    cwd: consumer,
-    stdio: 'inherit',
-  });
-  const previewDist = join(consumer, 'dist-file-preview/assets');
-  for (const file of readdirSync(previewDist).filter(name => name.endsWith('.js'))) {
-    assert.ok(
-      !/["']@aiden0z\/pptx-renderer["']/.test(readFileSync(join(previewDist, file), 'utf8')),
-      `file-preview 产物引用了 @aiden0z/pptx-renderer：${file}`
-    );
-  }
+
+  // 根入口样式矩阵（5 模式并发）与 file-preview 独立验证并行执行
+  await Promise.all([
+    checkRootStyles(consumer),
+    (async () => {
+      try {
+        await execFileAsync(
+          PNPM_COMMAND,
+          ['exec', 'vite', 'build', '--config', 'file-preview.config.mjs', '--logLevel', 'error'],
+          { cwd: consumer, maxBuffer: 16 * 1024 * 1024 }
+        );
+      } catch (error) {
+        if (error.stdout) process.stdout.write(String(error.stdout));
+        if (error.stderr) process.stderr.write(String(error.stderr));
+        throw error;
+      }
+      const previewDist = join(consumer, 'dist-file-preview/assets');
+      for (const file of readdirSync(previewDist).filter(name => name.endsWith('.js'))) {
+        assert.ok(
+          !/["']@aiden0z\/pptx-renderer["']/.test(readFileSync(join(previewDist, file), 'utf8')),
+          `file-preview 产物引用了 @aiden0z/pptx-renderer：${file}`
+        );
+      }
+    })(),
+  ]);
 }
