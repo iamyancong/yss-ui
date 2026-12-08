@@ -40,8 +40,7 @@
     "build:app": "node scripts/build-app.mjs",
     "build:index": "node scripts/build-index.js",
     "test": "node --test lib/tools.test.js lib/install.node.test.js lib/serve.node.test.js lib/toon.node.test.js lib/preview-validator.node.test.js",
-    "prepack": "node scripts/build-app.mjs && node scripts/build-index.js",
-    "prepublishOnly": "node scripts/build-app.mjs && node scripts/build-index.js"
+    "prepack": "node scripts/prepack.mjs"
   },
   "engines": {
     "node": ">=18"

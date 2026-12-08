@@ -9,9 +9,11 @@ const { URL } = require('url');
 const WECOM_KEY = process.env.WECOM_WEBHOOK_KEY;
 const CI_API_V4_URL = process.env.CI_API_V4_URL;
 const CI_JOB_TOKEN = process.env.CI_JOB_TOKEN;
-const CI_COMMIT_REF_NAME = process.env.CI_COMMIT_REF_NAME || 'unknown';
-const CI_COMMIT_SHORT_SHA = process.env.CI_COMMIT_SHORT_SHA || 'unknown';
-const GITLAB_USER_NAME = process.env.GITLAB_USER_NAME || process.env.GITLAB_USER_LOGIN || 'CI/CD';
+const CI_COMMIT_REF_NAME = process.env.CI_COMMIT_REF_NAME || process.env.GITHUB_REF_NAME || 'unknown';
+const CI_COMMIT_SHORT_SHA =
+  process.env.CI_COMMIT_SHORT_SHA || (process.env.GITHUB_SHA ? process.env.GITHUB_SHA.slice(0, 7) : 'unknown');
+const GITLAB_USER_NAME =
+  process.env.GITLAB_USER_NAME || process.env.GITLAB_USER_LOGIN || process.env.GITHUB_ACTOR || 'CI/CD';
 
 // 是否为 dry-run 模式（本地测试用）
 const DRY_RUN = process.argv.includes('--dry-run') || process.argv.includes('--dry');
@@ -64,6 +66,18 @@ const PACKAGE_CONFIG = {
     title: 'YSS Skills CLI',
     emoji: '⌨️',
     docsUrl: null,
+  },
+  '@yss-ui/create': {
+    changelog: 'create.md',
+    title: 'YSS 微应用脚手架',
+    emoji: '🚀',
+    docsUrl: `${DOCS_BASE}/guide/create-app`,
+  },
+  'create-yss-app': {
+    changelog: 'create.md',
+    title: 'create-yss-app',
+    emoji: '🚀',
+    docsUrl: `${DOCS_BASE}/guide/create-app`,
   },
 };
 

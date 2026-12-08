@@ -134,19 +134,19 @@ export const syncNpmmirror = async ({
   }
 
   // eslint-disable-next-line no-console
-  console.log(`[npmmirror-sync] 开始同步本批次发布的 ${packages.length} 个包到 npmmirror...`);
+  console.log(`[npmmirror-sync] 开始并发同步本批次发布的 ${packages.length} 个包到 npmmirror...`);
 
-  const results = [];
-  for (const item of packages) {
-    const result = await syncSinglePackage({
-      name: item.name,
-      version: item.newVersion,
-      registryDirect,
-      timeoutMs,
-      fetcher,
-    });
-    results.push(result);
-  }
+  const results = await Promise.all(
+    packages.map(item =>
+      syncSinglePackage({
+        name: item.name,
+        version: item.newVersion,
+        registryDirect,
+        timeoutMs,
+        fetcher,
+      })
+    )
+  );
 
   const succeeded = results.filter(item => item.ok).length;
   const failed = results.length - succeeded;
@@ -179,7 +179,11 @@ export const parseArgs = argv => {
 };
 
 // 直接执行入口
-const isMain = process.argv[1] && (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) || path.resolve(process.argv[1]) === path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../sync-npmmirror.mjs'));
+const isMain =
+  process.argv[1] &&
+  (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) ||
+    path.resolve(process.argv[1]) ===
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../sync-npmmirror.mjs'));
 if (isMain) {
   syncNpmmirror(parseArgs(process.argv))
     .then(() => {

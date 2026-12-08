@@ -188,3 +188,39 @@ test('syncNpmmirror 多包执行并正确汇总成功与失败数量', async () 
 
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
+
+test('syncNpmmirror 多包并发发起请求而不串行阻塞', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yss-npmmirror-concurrency-test-'));
+  const summaryPath = path.join(tempDir, 'summary.json');
+  fs.writeFileSync(
+    summaryPath,
+    JSON.stringify({
+      packages: [
+        { name: '@yss-ui/components', newVersion: '1.13.1' },
+        { name: '@yss-ui/mcp', newVersion: '0.16.1' },
+      ],
+    })
+  );
+
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const mockFetcher = async () => {
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    inFlight -= 1;
+    return {
+      status: 201,
+      ok: true,
+      json: async () => ({ ok: true, id: 'concurrent-id', state: 'waiting' }),
+    };
+  };
+
+  try {
+    const result = await syncNpmmirror({ summaryPath, fetcher: mockFetcher });
+    assert.equal(result.succeeded, 2);
+    assert.equal(maxInFlight, 2);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});

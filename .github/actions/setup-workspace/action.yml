@@ -1,0 +1,72 @@
+name: Setup YSS UI Workspace
+description: 统一初始化 Node.js、pnpm、pnpm store 缓存、工作区依赖与可选 OIDC npm 版本
+
+inputs:
+  node-version:
+    description: "Node.js 主版本号"
+    required: false
+    default: "22"
+  pnpm-version:
+    description: "pnpm 精确版本号"
+    required: false
+    default: "8.10.0"
+  setup-pnpm:
+    description: "是否安装 pnpm 并恢复 pnpm store 缓存"
+    required: false
+    default: "true"
+  install:
+    description: "是否安装工作区依赖（pnpm install --frozen-lockfile）"
+    required: false
+    default: "true"
+  ensure-npm-oidc:
+    description: "是否校验并按需升级 npm 至 >= 11.5.1（GitHub Actions OIDC Trusted Publishing 要求）"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+      if: ${{ inputs.ensure-npm-oidc == 'true' }}
+      shell: bash
+      run: |
+        CURRENT_NPM=$(npm -v)
+        echo "Current npm version: $CURRENT_NPM"
+        if ! node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit((a>11||(a===11&&b>5)||(a===11&&b===5&&c>=1))?0:1)" "$CURRENT_NPM"; then
+          echo "Upgrading npm to ^11.5.1 for OIDC Trusted Publishing..."
+          npm install -g "npm@^11.5.1"
+          echo "Upgraded npm version: $(npm -v)"
+        fi
+
+    - name: Install pnpm
+      if: ${{ inputs.setup-pnpm == 'true' }}
+      uses: pnpm/action-setup@v6
+      with:
+        version: ${{ inputs.pnpm-version }}
+        run_install: false
+
+    - name: Get pnpm store directory
+      if: ${{ inputs.setup-pnpm == 'true' }}
+      shell: bash
+      run: |
+        STORE_DIR=$(pnpm store path --silent | tail -n 1)
+        echo "STORE_PATH=$STORE_DIR" >> "$GITHUB_ENV"
+
+    - name: Setup pnpm cache
+      if: ${{ inputs.setup-pnpm == 'true' }}
+      uses: actions/cache@v6
+      with:
+        path: ${{ env.STORE_PATH }}
+        key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-pnpm-store-
+
+    - name: Install dependencies
+      if: ${{ inputs.setup-pnpm == 'true' && inputs.install == 'true' }}
+      shell: bash
+      run: pnpm install --frozen-lockfile

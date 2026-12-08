@@ -11,7 +11,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execSync, spawnSync } = require('child_process');
+const { execFileSync, execSync, spawnSync } = require('child_process');
 const { PACKAGES } = require('./release-packages');
 
 function run(cmd, options = {}) {
@@ -21,6 +21,53 @@ function run(cmd, options = {}) {
     console.error(`[ci-post-release] Command failed: ${cmd}`, err.stderr || err.message);
     throw err;
   }
+}
+
+/**
+ * 以参数数组方式安全执行 git 命令（不经过 shell 拼接）。
+ *
+ * @param {string[]} args git 参数列表
+ * @param {import('child_process').ExecFileSyncOptions} [options] 执行选项
+ * @returns {string} 标准输出（trim）
+ */
+function runGit(args, options = {}) {
+  try {
+    return execFileSync('git', args, { stdio: 'pipe', encoding: 'utf8', ...options }).trim();
+  } catch (err) {
+    console.error(`[ci-post-release] Command failed: git ${args.join(' ')}`, err.stderr || err.message);
+    throw err;
+  }
+}
+
+/**
+ * 收集发版后需要暂存的文件路径（自动跳过当前工作区不存在的可选文件）。
+ *
+ * @param {string} [rootDir] 仓库根目录
+ * @returns {string[]} 相对路径列表
+ */
+function collectReleaseStagePaths(rootDir = process.cwd()) {
+  const paths = [];
+  const packagesDir = path.join(rootDir, 'packages');
+  if (fs.existsSync(packagesDir)) {
+    for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const relPkgJson = path.posix.join('packages', entry.name, 'package.json');
+      if (fs.existsSync(path.join(rootDir, relPkgJson))) {
+        paths.push(relPkgJson);
+      }
+    }
+  }
+  const optionalFiles = [
+    'packages/mcp/index.hash',
+    'docs/changelog/mcp.md',
+    '.dumi/theme/slots/Features/generated-releases.json',
+  ];
+  for (const relFile of optionalFiles) {
+    if (fs.existsSync(path.join(rootDir, relFile))) {
+      paths.push(relFile);
+    }
+  }
+  return paths;
 }
 
 /**
@@ -211,13 +258,14 @@ function main() {
     return;
   }
 
-  // 1. Stage changes
-  run(
-    'git add packages/*/package.json packages/mcp/index.hash docs/changelog/mcp.md .dumi/theme/slots/Features/generated-releases.json'
-  );
+  // 1. Stage changes（按实际存在文件安全暂存）
+  const stagePaths = collectReleaseStagePaths();
+  if (stagePaths.length > 0) {
+    runGit(['add', '--', ...stagePaths]);
+  }
 
-  // Check diff
-  const diff = run('git status --porcelain');
+  // Check diff（仅检查已暂存变更，避免工作区其他未跟踪文件干扰）
+  const diff = runGit(['diff', '--cached', '--name-only']);
   if (!diff) {
     console.log('[ci-post-release] 工作区无版本相关变更需要提交。');
     return;
@@ -229,25 +277,44 @@ function main() {
   const commitBody = list.map(x => `- ${x.name}: ${x.oldVersion} -> ${x.newVersion}`).join('\n');
 
   console.log(`[ci-post-release] 提交发版记录: ${commitSubj}`);
-  run(`git commit -m "${commitSubj}" -m "${commitBody}"`);
+  runGit(['commit', '-m', commitSubj, '-m', commitBody]);
 
   // 3. Push commit
   const ref = process.env.GITHUB_REF_NAME || 'main';
   console.log(`[ci-post-release] 推送提交到 origin/${ref}...`);
-  run(`git push origin HEAD:${ref}`);
+  runGit(['push', 'origin', `HEAD:${ref}`]);
 
-  // 4. Create and push tags
-  const pushedPackages = [];
+  // 4. Create tags locally, then batch-push all tags in one network round-trip
+  const createdPackages = [];
   for (const pkg of list) {
     const shortName = pkg.name.replace('@yss-ui/', '');
     const tag = `${shortName}@${pkg.newVersion}`;
-    console.log(`[ci-post-release] 创建并推送 tag: ${tag}`);
+    console.log(`[ci-post-release] 创建 tag: ${tag}`);
     try {
-      run(`git tag ${tag}`);
-      run(`git push origin ${tag}`);
-      pushedPackages.push({ ...pkg, tag });
+      runGit(['tag', tag]);
+      createdPackages.push({ ...pkg, tag });
     } catch (e) {
       console.warn(`[ci-post-release] 创建 tag ${tag} 遇到警告: ${e.message}`);
+    }
+  }
+
+  const pushedPackages = [];
+  if (createdPackages.length > 0) {
+    const tags = createdPackages.map(pkg => pkg.tag);
+    console.log(`[ci-post-release] 批量推送 ${tags.length} 个 tag: ${tags.join(', ')}`);
+    try {
+      runGit(['push', 'origin', ...tags]);
+      pushedPackages.push(...createdPackages);
+    } catch (batchErr) {
+      console.warn(`[ci-post-release] 批量推送 tag 失败，降级逐个推送: ${batchErr.message}`);
+      for (const pkg of createdPackages) {
+        try {
+          runGit(['push', 'origin', pkg.tag]);
+          pushedPackages.push(pkg);
+        } catch (singleErr) {
+          console.warn(`[ci-post-release] 推送 tag ${pkg.tag} 遇到警告: ${singleErr.message}`);
+        }
+      }
     }
   }
 
@@ -262,6 +329,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  collectReleaseStagePaths,
   extractChangelogSection,
   buildReleaseNotes,
   getChangelogPathForPackage,

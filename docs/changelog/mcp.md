@@ -10,6 +10,16 @@ toc: content
 
 YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 
+## v0.16.2
+
+`2026-12-08`
+
+### ⚡ Performance Improvements
+
+- **消除发布期重复构建**：移除重复的 `prepublishOnly` 钩子并新增 `scripts/prepack.mjs`，支持发布流水线通过 `YSS_MCP_PREBUILT=1` 跳过冗余索引与离线预览页重建（单次发版构建次数由 4 次降至 1 次）。
+
+---
+
 ## v0.16.1
 
 `2026-12-08`

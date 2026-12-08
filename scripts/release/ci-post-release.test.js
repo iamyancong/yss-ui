@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
+  collectReleaseStagePaths,
   extractChangelogSection,
   buildReleaseNotes,
   getChangelogPathForPackage,
@@ -230,6 +231,27 @@ test('createGithubReleases 调用 gh release create 参数正确、跳过已存�
         }),
       });
     });
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('collectReleaseStagePaths 仅收集工作区实际存在的版本与发版产物文件', () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yss-stage-paths-test-'));
+  try {
+    fs.mkdirSync(path.join(tmpRoot, 'packages/components'), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, 'packages/mcp'), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, 'packages/empty-dir'), { recursive: true });
+    fs.writeFileSync(path.join(tmpRoot, 'packages/components/package.json'), '{}');
+    fs.writeFileSync(path.join(tmpRoot, 'packages/mcp/package.json'), '{}');
+    fs.writeFileSync(path.join(tmpRoot, 'packages/mcp/index.hash'), 'abc\n');
+
+    const paths = collectReleaseStagePaths(tmpRoot).sort();
+    assert.deepEqual(paths, [
+      'packages/components/package.json',
+      'packages/mcp/index.hash',
+      'packages/mcp/package.json',
+    ]);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

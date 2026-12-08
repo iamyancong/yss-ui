@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 'use strict';
 
-const { execSync } = require('child_process');
+const { execFileSync, execSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const {
   PACKAGES,
@@ -14,7 +15,6 @@ const {
   ensureDerivedCreatePublish,
   syncCreateAliasPackage,
   syncCreateAliasReleasePlan,
-  rebuildMcpIndex,
   matchesPackageDir,
   matchesExtraInput,
   validateMcpIndex,
@@ -52,54 +52,109 @@ function writeJSON(filePath, data) {
 
 /**
  * 查询包在 registry 上的全部已发布版本。
+ * 优先使用 Node 原生 fetch（零 `~/.npm/_cacache` 缓存污染）；若私有仓返回 401/403 则自动回退至 `npm view`。
  *
  * @param {string} name 包名
  * @param {string} registry registry 地址
- * @returns {string[] | null} 已发布版本列表；包不存在 (E404) 时返回 null，其他错误直接抛出
+ * @returns {Promise<string[] | null>} 已发布版本列表；包不存在 (404) 时返回 null，其他错误直接抛出
  */
-function fetchPublishedVersions(name, registry) {
+async function fetchPublishedVersions(name, registry) {
+  const normalizedRegistry = `${String(registry || 'https://registry.npmjs.org/').replace(/\/+$/, '')}/`;
+  const url = new URL(encodeURIComponent(name), normalizedRegistry).toString();
   try {
-    const out = run(`npm view ${name} versions --json --registry=${registry}`);
+    const response = await fetch(url, {
+      headers: {
+        Accept: 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8',
+        'Cache-Control': 'no-cache',
+        'User-Agent': 'yss-ui-release-detector',
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (response.status === 404) {
+      await response.body?.cancel?.();
+      return null;
+    }
+    if (response.status === 401 || response.status === 403) {
+      await response.body?.cancel?.();
+      return fetchPublishedVersionsViaNpmCli(name, normalizedRegistry);
+    }
+    if (!response.ok) {
+      await response.body?.cancel?.();
+      throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    }
+    const data = await response.json();
+    return Object.keys(data?.versions || {});
+  } catch (err) {
+    throw new Error(`查询 ${name} 已发布版本失败: ${err && err.message ? err.message : String(err)}`);
+  }
+}
+
+/**
+ * 私有鉴权 registry 场景下的回退查询：通过隔离缓存的 `npm view` 读取已发布版本列表。
+ *
+ * @param {string} name 包名
+ * @param {string} registry registry 地址
+ * @returns {string[] | null} 已发布版本列表或 null
+ */
+function fetchPublishedVersionsViaNpmCli(name, registry) {
+  const isolatedCache = fs.mkdtempSync(path.join(os.tmpdir(), 'yss-npm-view-cache-'));
+  try {
+    const out = execFileSync(
+      'npm',
+      ['view', name, 'versions', '--json', `--registry=${registry}`, '--prefer-online', '--cache', isolatedCache],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    ).trim();
     const parsed = out ? JSON.parse(out) : [];
     return Array.isArray(parsed) ? parsed : [parsed];
   } catch (err) {
     const detail = `${err.stdout || ''}${err.stderr || ''}${err.message || ''}`;
     if (/E404|404 Not Found/.test(detail)) return null;
     throw new Error(`查询 ${name} 已发布版本失败: ${detail.trim()}`);
+  } finally {
+    fs.rmSync(isolatedCache, { recursive: true, force: true });
   }
 }
 
 /**
- * 处理新包首发：registry 上不存在的包按当前版本首发；仅当前版本已发布且无新 changelog 的包跳过。
+ * 处理新包首发：并行查询 registry，不存在的包按当前版本首发；仅当前版本已发布且无新 changelog 的包跳过。
  *
  * @param {string[]} changed 变更包 key 列表
  * @param {string} registry registry 地址
- * @returns {{ changed: string[], firstReleaseKeys: Set<string> }}
+ * @returns {Promise<{ changed: string[], firstReleaseKeys: Set<string> }>}
  */
-function applyFirstReleaseRules(changed, registry) {
+async function applyFirstReleaseRules(changed, registry) {
   const firstReleaseKeys = new Set();
-  const kept = changed.filter(key => {
-    const meta = PACKAGES[key];
-    const pkgJsonPath = meta && path.join(meta.dir, 'package.json');
-    if (!pkgJsonPath || !fs.existsSync(pkgJsonPath)) return true;
+  const evaluations = await Promise.all(
+    changed.map(async key => {
+      const meta = PACKAGES[key];
+      const pkgJsonPath = meta && path.join(meta.dir, 'package.json');
+      if (!pkgJsonPath || !fs.existsSync(pkgJsonPath)) {
+        return { key, keep: true, firstRelease: false };
+      }
+      const currentVersion = readJSON(pkgJsonPath).version;
+      const publishedVersions = await fetchPublishedVersions(meta.name, registry);
+      const action = resolveFirstReleaseAction({
+        publishedVersions,
+        currentVersion,
+        latestChangelogVersion: getLatestChangelogVersion(meta.changelog),
+      });
+      if (action === 'skip') {
+        log(`${meta.name}@${currentVersion} 已完成首发且无新版本日志，本批跳过`);
+        return { key, keep: false, firstRelease: false };
+      }
+      if (action === 'first-release') {
+        log(`${meta.name} 尚未发布，将按当前版本 ${currentVersion} 首发（不 bump）`);
+        return { key, keep: true, firstRelease: true };
+      }
+      return { key, keep: true, firstRelease: false };
+    })
+  );
 
-    const currentVersion = readJSON(pkgJsonPath).version;
-    const action = resolveFirstReleaseAction({
-      publishedVersions: fetchPublishedVersions(meta.name, registry),
-      currentVersion,
-      latestChangelogVersion: getLatestChangelogVersion(meta.changelog),
-    });
-
-    if (action === 'skip') {
-      log(`${meta.name}@${currentVersion} 已完成首发且无新版本日志，本批跳过`);
-      return false;
-    }
-    if (action === 'first-release') {
-      firstReleaseKeys.add(key);
-      log(`${meta.name} 尚未发布，将按当前版本 ${currentVersion} 首发（不 bump）`);
-    }
-    return true;
-  });
+  const kept = [];
+  for (const item of evaluations) {
+    if (item.firstRelease) firstReleaseKeys.add(item.key);
+    if (item.keep) kept.push(item.key);
+  }
   return { changed: kept, firstReleaseKeys };
 }
 
@@ -419,7 +474,7 @@ async function main() {
   changed = ensureDerivedMcpPublish(changed, { log });
   changed = orderReleaseKeys(changed);
   const publishRegistry = process.env.NPM_PUBLISH_REGISTRY || 'https://registry.npmjs.org/';
-  const firstRelease = applyFirstReleaseRules(changed, publishRegistry);
+  const firstRelease = await applyFirstReleaseRules(changed, publishRegistry);
   changed = firstRelease.changed;
   const { firstReleaseKeys } = firstRelease;
   if (changed.length === 0) {
@@ -563,70 +618,152 @@ async function main() {
   validateReleaseChangelogs(releasePlan, { dryRun, autoInsertedKeys });
   validateComponentRegistryArtifacts(releasePlan);
 
-  if (!dryRun) {
-    // 先一次性写入本批次所有目标版本，再构建派生包，避免 MCP 读取旧的 components 版本。
+  if (dryRun) {
     for (const item of releasePlan) {
-      item.pkg.version = item.newVersion;
-      if (item.key === 'create-yss-app') {
-        syncCreateAliasPackage(item.pkg, item.newVersion);
-      }
-      writeJSON(item.pkgJsonPath, item.pkg);
-      log(`${item.meta.name} 版本: ${item.oldVersion} -> ${item.newVersion}`);
-      releaseSummaryEntries.push({ name: item.meta.name, oldVersion: item.oldVersion, newVersion: item.newVersion });
+      log(`[dry-run] 跳过写入、构建与发布: ${item.meta.name}`);
+      releaseSummaryEntries.push({
+        name: item.meta.name,
+        oldVersion: item.oldVersion,
+        newVersion: item.newVersion,
+      });
     }
+    log('发布流程完成 (dry-run)');
+    return;
   }
 
-  // 依次处理每个包：版本号 + 构建 + 发布
+  // 先一次性写入本批次所有目标版本，再构建派生包，避免 MCP 读取旧的 components 版本。
   for (const item of releasePlan) {
-    const { meta, oldVersion, newVersion } = item;
-    if (dryRun) {
-      log(`[dry-run] 跳过写入、构建与发布: ${meta.name}`);
-      releaseSummaryEntries.push({ name: meta.name, oldVersion, newVersion });
-      // eslint-disable-next-line no-continue
-      continue;
+    item.pkg.version = item.newVersion;
+    if (item.key === 'create-yss-app') {
+      syncCreateAliasPackage(item.pkg, item.newVersion);
+    }
+    writeJSON(item.pkgJsonPath, item.pkg);
+    log(`${item.meta.name} 版本: ${item.oldVersion} -> ${item.newVersion}`);
+  }
+
+  const { verifyLocalTarballManifest, verifyLocalMcpTarball, readRegistryVersion, resolveExpectedComponentsVersion } =
+    await import('./verify-published-release.mjs');
+
+  const stagingRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'yss-release-stage-'));
+  const stagedArtifacts = [];
+
+  try {
+    // 阶段 1：按依赖顺序全量构建（全部构建成功后才进入打包与发布，杜绝半残发版）
+    for (const item of releasePlan) {
+      const { meta } = item;
+      log(`开始构建 ${meta.name}`);
+      try {
+        run(`pnpm --filter ${meta.name} run build`, { stdio: 'inherit' });
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(err.stdout || err.message || err);
+        process.exit(1);
+      }
+
+      if (item.key === 'mcp') {
+        log('校验 @yss-ui/mcp 构建索引契约');
+        validateMcpIndex();
+      }
     }
 
-    if (item.key === 'mcp') {
-      log('重建并校验 @yss-ui/mcp 发布索引');
-      rebuildMcpIndex();
-      validateMcpIndex();
+    // 阶段 2：全量 pnpm pack（自动展开 workspace:^）+ 发布前本地 tarball 契约校验 + SHA-512 摘要计算
+    const componentsPlanItem = releasePlan.find(item => item.key === 'components');
+    const summaryStub = releasePlan.map(item => ({ name: item.meta.name, newVersion: item.newVersion }));
+    const mcpNeedsComponentsFallback = releasePlan.some(item => item.key === 'mcp') && !componentsPlanItem;
+    const fallbackComponentsVersion = mcpNeedsComponentsFallback
+      ? await readRegistryVersion({ name: '@yss-ui/components', registry: publishRegistry })
+      : null;
+    const expectedComponentsVersion = resolveExpectedComponentsVersion(summaryStub, fallbackComponentsVersion);
+
+    for (const item of releasePlan) {
+      const { key, meta, newVersion } = item;
+      const pkgPackDir = path.join(stagingRoot, key);
+      fs.mkdirSync(pkgPackDir, { recursive: true });
+      log(`打包并发布前校验 ${meta.name}@${newVersion}`);
+
+      const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+      execFileSync(pnpmCmd, ['pack', '--pack-destination', pkgPackDir], {
+        cwd: path.resolve(meta.dir),
+        stdio: 'inherit',
+        env: key === 'mcp' ? { ...process.env, YSS_MCP_PREBUILT: '1' } : process.env,
+      });
+
+      const tarballs = fs.readdirSync(pkgPackDir).filter(file => file.endsWith('.tgz'));
+      if (tarballs.length !== 1) {
+        throw new Error(`${meta.name}@${newVersion} 未生成唯一 tarball：${tarballs.join(', ') || '无'}`);
+      }
+      const tarballPath = path.join(pkgPackDir, tarballs[0]);
+
+      const verified = verifyLocalTarballManifest({
+        tarballPath,
+        expectedName: meta.name,
+        expectedVersion: newVersion,
+        tempParent: stagingRoot,
+      });
+
+      if (key === 'mcp') {
+        verifyLocalMcpTarball({
+          tarballPath,
+          mcpVersion: newVersion,
+          expectedComponentsVersion,
+          tempParent: stagingRoot,
+        });
+        log(`✅ 发布前本地 MCP tarball 契约校验通过 (components@${expectedComponentsVersion})`);
+      }
+
+      stagedArtifacts.push({
+        item,
+        tarballPath,
+        integrity: verified.integrity,
+        shasum: verified.shasum,
+      });
     }
 
-    // 构建
-    log(`开始构建 ${meta.name}`);
-    try {
-      run(`pnpm --filter ${meta.name} run build`, { stdio: 'inherit' });
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error(err.stdout || err.message || err);
-      process.exit(1);
-    }
+    // 阶段 3：全部构建与预检通过后，统一发布已校验的精确 tarball（OIDC Trusted Publishing 原生支持，且零二次 prepack）
+    const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    for (const artifact of stagedArtifacts) {
+      const { item, tarballPath, integrity, shasum } = artifact;
+      const { meta, oldVersion, newVersion } = item;
+      log(`发布 ${meta.name}@${newVersion} 至 ${publishRegistry} (${integrity.slice(0, 24)}…)`);
+      const publishArgs = ['publish', tarballPath, `--registry=${publishRegistry}`];
+      if (item.pkg?.publishConfig?.access === 'public') {
+        publishArgs.push('--access=public');
+      }
+      try {
+        execFileSync(npmCmd, publishArgs, {
+          cwd: path.resolve(meta.dir),
+          stdio: 'inherit',
+        });
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(err.stdout || err.message || err);
+        process.exit(1);
+      }
 
-    // 发布
-    log(`发布 ${meta.name}@${newVersion} 至 ${publishRegistry}`);
-    try {
-      run(`pnpm --filter ${meta.name} publish --no-git-checks --registry=${publishRegistry}`, { stdio: 'inherit' });
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error(err.stdout || err.message || err);
-      process.exit(1);
-    }
+      releaseSummaryEntries.push({
+        name: meta.name,
+        oldVersion,
+        newVersion,
+        integrity,
+        shasum,
+      });
 
-    if (item.key === 'mcp') {
-      const hash = persistMcpIndexHash();
-      if (hash) log(`已写入 mcp 索引哈希 ${hash.slice(0, 12)}…`);
+      if (item.key === 'mcp') {
+        const hash = persistMcpIndexHash();
+        if (hash) log(`已写入 mcp 索引哈希 ${hash.slice(0, 12)}…`);
+      }
     }
+  } finally {
+    fs.rmSync(stagingRoot, { recursive: true, force: true });
   }
 
   log('发布流程完成');
-  // 将本次发布摘要写入文件，供 CI 读取生成更清晰的提交信息
-  if (!dryRun) {
-    saveReleaseSummary(releaseSummaryEntries, { overrideReason, packages: gateSummaries });
-    try {
-      generateHomeReleases();
-    } catch (_) {
-      // ignore home release generation error
-    }
+  // 将本次发布摘要（含每包 SHA-512 integrity）写入文件，供 CI 提交、后置校验与通知使用
+  saveReleaseSummary(releaseSummaryEntries, { overrideReason, packages: gateSummaries });
+  try {
+    generateHomeReleases();
+  } catch (_) {
+    // ignore home release generation error
   }
 }
 

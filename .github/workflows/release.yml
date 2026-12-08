@@ -27,12 +27,19 @@ permissions:
   contents: write
   id-token: write
 
+# 严格串行互斥：防止误双击或并发发版产生同版本号冲突与 Git Tag 撕裂
+concurrency:
+  group: release-npm-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Verify CI & Publish Packages to npm
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
-      skills_released: ${{ steps.check_skills.outputs.skills_released }}
+      has_release: ${{ steps.summary.outputs.has_release }}
+      skills_released: ${{ steps.summary.outputs.skills_released }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -40,58 +47,32 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Setup Node.js
+      - name: Setup Node.js for CI Gate
         uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - name: Upgrade npm for OIDC Trusted Publishing
-        run: |
-          npm install -g npm@latest
-          npm -v
-
+      # Fail-Fast：在安装依赖和升级 npm 前先校验前置 CI，红灯 1 秒拦截
       - name: Wait & Verify CI / CD Pipeline
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_SHA: ${{ github.sha }}
-        run: |
-          node scripts/release/verify-ci-status.mjs
+        run: node scripts/release/verify-ci-status.mjs
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup Workspace & OIDC npm
+        uses: ./.github/actions/setup-workspace
         with:
-          version: 8.10.0
-          run_install: false
-
-      - name: Get pnpm store directory
-        shell: bash
-        run: |
-          STORE_DIR=$(pnpm store path --silent | tail -n 1)
-          echo "STORE_PATH=$STORE_DIR" >> $GITHUB_ENV
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-store-
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Fast Pre-release Check
-        env:
-          RELEASE_OVERRIDE_REASON: ${{ inputs.override_reason }}
-        run: |
-          node scripts/quality/check-registry-artifacts.mjs
-          node scripts/release/release-changed.js "${{ inputs.bump }}" --dry
+          node-version: "22"
+          pnpm-version: "8.10.0"
+          install: "true"
+          ensure-npm-oidc: "true"
 
       - name: Configure Git User
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
+      # 原子三段式发布：门禁预检 -> 全量构建 -> 本地 pnpm pack + 契约/SHA-512 预检 -> 统一 OIDC 发布
       - name: Execute Release Scripts
         env:
           NPM_PUBLISH_REGISTRY: "https://registry.npmjs.org/"
@@ -102,7 +83,7 @@ jobs:
             echo "🔍 Running release in dry-run mode..."
             node scripts/release/release-changed.js "$BUMP_TYPE" --dry
           else
-            echo "🚀 Executing release..."
+            echo "🚀 Executing atomic release..."
             node scripts/release/release-changed.js "$BUMP_TYPE"
           fi
 
@@ -113,20 +94,89 @@ jobs:
           GITHUB_REF_NAME: ${{ github.ref_name }}
           BUMP: ${{ inputs.bump }}
           RELEASE_OVERRIDE_REASON: ${{ inputs.override_reason }}
+        run: node scripts/release/ci-post-release.js
+
+      - name: Collect Release Outputs & Step Summary
+        id: summary
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          BUMP_TYPE: ${{ inputs.bump }}
         run: |
-          node scripts/release/ci-post-release.js
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const summaryFile = 'scripts/.release-summary.json';
+          if (process.env.DRY_RUN === 'true' || !fs.existsSync(summaryFile)) {
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'has_release=false\nskills_released=false\n');
+            process.exit(0);
+          }
+          const data = JSON.parse(fs.readFileSync(summaryFile, 'utf8'));
+          const pkgs = Array.isArray(data.packages) ? data.packages : [];
+          const hasRelease = pkgs.length > 0;
+          const hasSkills = pkgs.some(p => p.name === '@yss-ui/skills');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `has_release=${hasRelease}\nskills_released=${hasSkills}\n`);
+          if (hasRelease && process.env.GITHUB_STEP_SUMMARY) {
+            const rows = pkgs.map(
+              p =>
+                `| \`${p.name}\` | \`${p.oldVersion || '-'}\` -> \`${p.newVersion}\` | \`${
+                  p.integrity ? `${p.integrity.slice(0, 22)}…` : '-'
+                }\` | [npm](https://www.npmjs.com/package/${p.name}/v/${p.newVersion}) |`
+            );
+            const md = [
+              `### 📦 npm 发布汇总 (${process.env.BUMP_TYPE || 'patch'})`,
+              '',
+              '| 包名 | 版本变更 | SHA-512 完整性 | 链接 |',
+              '| :--- | :--- | :--- | :--- |',
+              ...rows,
+              '',
+            ].join('\n');
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
+          }
+          EOF
 
-      - name: Verify Published MCP Tarball
-        if: ${{ inputs.dry_run != true }}
-        run: node scripts/release/verify-published-release.mjs --registry=https://registry.npmjs.org/ --retries=32
+      - name: Upload Release Summary Artifact
+        if: ${{ inputs.dry_run != true && steps.summary.outputs.has_release == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-summary
+          path: scripts/.release-summary.json
+          retention-days: 1
 
-      - name: Sync published packages to npmmirror
-        if: ${{ inputs.dry_run != true }}
+  # 轻量零依赖后置 Job：免 pnpm install（5s 启动），与 export_skills 并行
+  post-release:
+    name: Post-Release Verify, Mirror Sync & Notify
+    needs: release
+    if: ${{ inputs.dry_run != true && needs.release.outputs.has_release == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout updated repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Download Release Summary Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: release-summary
+          path: scripts
+
+      # 穿透 Cloudflare 300s 缓存校验全批次包精确版本元数据与 SHA-512，并在宽限期后执行 MCP tarball 烟测
+      - name: Verify Published Registry Metadata & MCP Tarball
+        run: node scripts/release/verify-published-release.mjs --registry=https://registry.npmjs.org/ --verify-all
+
+      - name: Sync Published Packages to npmmirror
         continue-on-error: true
         run: node scripts/release/sync-npmmirror.mjs
 
       - name: Send Notification (Optional)
-        if: ${{ inputs.dry_run != true }}
         env:
           WECOM_WEBHOOK_KEY: ${{ secrets.WECOM_WEBHOOK_KEY }}
           DOCS_BASE_URL: "https://iamyancong.github.io/yss-ui"
@@ -135,22 +185,6 @@ jobs:
             node scripts/release/wecom-notify.js || echo "Notification failed"
           else
             echo "No WECOM_WEBHOOK_KEY provided, skip notification."
-          fi
-
-      - name: Check if skills package was published
-        id: check_skills
-        if: ${{ inputs.dry_run != true }}
-        run: |
-          if [ -f scripts/.release-summary.json ]; then
-            HAS_SKILLS=$(node -e "
-              const fs = require('fs');
-              const data = JSON.parse(fs.readFileSync('scripts/.release-summary.json', 'utf8'));
-              const has = (data.packages || []).some(p => p.name === '@yss-ui/skills');
-              process.stdout.write(has ? 'true' : 'false');
-            ")
-            echo "skills_released=$HAS_SKILLS" >> $GITHUB_OUTPUT
-          else
-            echo "skills_released=false" >> $GITHUB_OUTPUT
           fi
 
   export_skills:
