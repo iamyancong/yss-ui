@@ -10,6 +10,17 @@ toc: content
 
 YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 
+## v0.16.0
+
+`2026-12-08`
+
+### 🚀 Features
+
+- **在线文档地址与指南/日志索引**：索引构建新增 `siteInfo` 元信息及指南/更新日志条目（内置 `site-links` 在线文档与常用入口速查页、全部 `docs/guide/*.md` 专题指南、`docs/resources.md` 与各核心包近期版本更新摘要）。
+- **检索与在线直链增强**：`search_docs` 支持检索在线文档地址、安装指南、大表性能、JSP 接入、常见问题排查与近期更新日志；`get_component_docs` 支持按指南 ID 或名称读取全文，并在 `list_components` 与组件文档输出中附带在线文档地址；对缺少 `guides`/`siteInfo` 的旧版索引保持向后兼容。
+
+---
+
 ## v0.15.0
 
 `2026-12-07`

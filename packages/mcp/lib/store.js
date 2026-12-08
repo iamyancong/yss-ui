@@ -50,9 +50,10 @@ class DocStore {
    */
   constructor(indexPathOrData) {
     if (indexPathOrData && typeof indexPathOrData === 'object') {
-      /** @type {{generatedAt: string, componentsVersion: string, entries: Array<object>, skills: Array<object>, codegenRules: string, schemas?: object, coverage?: object}} */
+      /** @type {{generatedAt: string, componentsVersion: string, siteInfo?: object, entries: Array<object>, guides?: Array<object>, skills: Array<object>, codegenRules: string, schemas?: object, coverage?: object}} */
       this.index = indexPathOrData;
       this.aliasMap = this.buildAliasMap();
+      this.guideAliasMap = this.buildGuideAliasMap();
       return;
     }
     const resolved =
@@ -62,9 +63,10 @@ class DocStore {
     if (!fs.existsSync(resolved)) {
       throw new Error(`索引文件不存在: ${resolved}，请先在 yss-ui 仓库运行 pnpm --filter @yss/mcp build:index`);
     }
-    /** @type {{generatedAt: string, componentsVersion: string, entries: Array<object>, skills: Array<object>, codegenRules: string, schemas?: object, coverage?: object}} */
+    /** @type {{generatedAt: string, componentsVersion: string, siteInfo?: object, entries: Array<object>, guides?: Array<object>, skills: Array<object>, codegenRules: string, schemas?: object, coverage?: object}} */
     this.index = JSON.parse(fs.readFileSync(resolved, 'utf8'));
     this.aliasMap = this.buildAliasMap();
+    this.guideAliasMap = this.buildGuideAliasMap();
   }
 
   /**
@@ -86,6 +88,48 @@ class DocStore {
       }
     }
     return map;
+  }
+
+  /**
+   * 构建指南与更新日志别名表，支持通过 id、路由路径或标题精准查找。
+   *
+   * @returns {Map<string, object>} 归一化别名到指南条目的映射
+   */
+  buildGuideAliasMap() {
+    const map = new Map();
+    for (const guide of this.index.guides || []) {
+      const aliases = new Set([guide.id, guide.id.replace(/-/g, ''), guide.link, guide.title, `guide/${guide.id}`]);
+      if (guide.id === 'site-links') {
+        aliases.add('在线文档地址');
+        aliases.add('文档地址');
+        aliases.add('在线地址');
+        aliases.add('官网');
+      }
+      for (const alias of aliases) {
+        const key = normalizeName(alias);
+        if (key && !map.has(key)) map.set(key, guide);
+      }
+    }
+    return map;
+  }
+
+  /**
+   * 按名称或 id 解析指南/更新日志条目。
+   *
+   * @param {string} name 指南标识、路径或标题（如 site-links、installation、常见问题排查）
+   * @returns {object | null} 指南条目
+   */
+  resolveGuide(name) {
+    const key = normalizeName(name);
+    if (!key) return null;
+    if (this.guideAliasMap.has(key)) return this.guideAliasMap.get(key);
+    if (key.length < 2) return null;
+    for (const [alias, guide] of this.guideAliasMap) {
+      if (alias.length >= 2 && (alias.includes(key) || key.includes(alias))) {
+        return guide;
+      }
+    }
+    return null;
   }
 
   /**
@@ -271,6 +315,25 @@ class DocStore {
             heading: section.heading,
             score,
             snippet: section.body.slice(0, 400),
+            truncated: section.body.length > 400,
+          });
+        }
+      }
+    }
+
+    for (const guide of this.index.guides || []) {
+      const metaBoost = scoreText(`${guide.title} ${guide.keywords || ''} ${guide.category || ''}`) * 0.7;
+      for (const section of DocStore.splitSections(guide.doc)) {
+        const score = scoreText(`${section.heading}\n${section.body}`) + metaBoost;
+        if (score > 0.3) {
+          const label = guide.type === 'changelog' ? '更新日志' : '指南';
+          const ref = guide.url || guide.link;
+          hits.push({
+            source: `${label}: ${guide.title}（${ref}，id: ${guide.id}）`,
+            heading: section.heading,
+            score,
+            snippet: section.body.slice(0, 900),
+            truncated: section.body.length > 900,
           });
         }
       }
@@ -291,6 +354,7 @@ class DocStore {
           heading: skill.description.slice(0, 60),
           score,
           snippet: skill.content.slice(0, 400),
+          truncated: skill.content.length > 400,
         });
       }
     }

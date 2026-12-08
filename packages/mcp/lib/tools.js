@@ -35,13 +35,14 @@ const TOOL_DEFINITIONS = [
   {
     name: 'get_component_docs',
     description:
-      '获取指定组件/Hook/工具函数的文档。默认返回 API 章节（props/events/slots/methods 配置项）；section=full 返回完整文档。写任何 YSS UI 组件配置前必查，不要凭记忆猜配置项。',
+      '获取指定组件/Hook/工具函数或专题指南的文档。组件默认返回 API 章节（props/events/slots/methods）；section=full 返回完整文档；也支持传入指南 id（如 site-links、installation、table-perf-handbook、troubleshooting、changelog-components）读取全文。写任何 YSS UI 组件配置前必查，不要凭记忆猜配置项。',
     inputSchema: {
       type: 'object',
       properties: {
         name: {
           type: 'string',
-          description: '组件名，支持 YTable / y-table / table / 表格 / useTableHeight 等写法',
+          description:
+            '组件名或指南标识，支持 YTable / y-table / table / 表格 / useTableHeight / site-links / installation 等写法',
         },
         section: {
           type: 'string',
@@ -70,11 +71,14 @@ const TOOL_DEFINITIONS = [
   {
     name: 'search_docs',
     description:
-      '按关键词在全部组件文档与 Skills 中做全文搜索（支持中文），返回最相关章节片段。不确定某个配置/写法在哪个组件文档里时使用。',
+      '按关键词在全部组件文档、官方指南（含在线文档地址、安装与 npm 源、微应用脚手架、大表性能优化、JSP 接入、常见问题排查）、近期版本更新日志与 Skills 中做全文搜索（支持中文），返回最相关章节片段。查文档地址、安装配置、排查问题或不确定归属时优先调用。',
     inputSchema: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '查询语句，如 "表单编辑回显" / "行拖拽" / "editConfig"' },
+        query: {
+          type: 'string',
+          description: '查询语句，如 "文档在线地址" / "安装" / "表单编辑回显" / "大表性能" / "editConfig"',
+        },
         limit: { type: 'number', description: '返回条数，默认 5' },
       },
       required: ['query'],
@@ -303,7 +307,8 @@ function handleToolCall(store, name, args = {}) {
         hook: '## Hooks（@yss-ui/hooks）',
         util: '## 工具函数（@yss-ui/utils）',
       };
-      const lines = [`YSS UI v${store.index.componentsVersion}（索引生成于 ${store.index.generatedAt}）`];
+      const docsUrlPart = store.index.siteInfo?.docsBaseUrl ? `，在线文档：${store.index.siteInfo.docsBaseUrl}/` : '';
+      const lines = [`YSS UI v${store.index.componentsVersion}（索引生成于 ${store.index.generatedAt}${docsUrlPart}）`];
       for (const [type, title] of Object.entries(groups)) {
         const entries = store.index.entries.filter(entry => entry.type === type);
         if (entries.length === 0) continue;
@@ -346,23 +351,30 @@ function handleToolCall(store, name, args = {}) {
     case 'get_component_docs': {
       const entry = store.resolveEntry(args.name);
       if (!entry) {
+        const guide = store.resolveGuide(args.name);
+        if (guide) {
+          const guideLink = guide.url ? `> 在线文档：${guide.url}\n\n` : '';
+          return `${guideLink}# ${guide.title}\n\n${guide.doc}`;
+        }
         return `未找到 "${args.name}"。请先用 list_components 查看真实存在的组件——不要使用虚构组件。`;
       }
+      const docsBaseUrl = store.index.siteInfo?.docsBaseUrl;
+      const entryUrlLine = docsBaseUrl && entry.link ? `> 在线文档：${docsBaseUrl}${entry.link}\n\n` : '';
       const demoList = entry.demos.length
         ? `\n\n---\n可用 Demo（用 get_demo 获取源码）:\n${entry.demos.map(demo => `- ${demo.id}${demo.title ? `: ${demo.title}` : ''}`).join('\n')}`
         : '';
       const optional = optionalFeatureNotes(store, [entry.id]);
       if ((args.section || 'api') === 'full') {
-        return consumptionNotice(store) + `# ${entry.title}\n\n${entry.doc}${optional}${demoList}`;
+        return consumptionNotice(store) + `# ${entry.title}\n\n${entryUrlLine}${entry.doc}${optional}${demoList}`;
       }
       const api = DocStore.extractSection(entry.doc, 'API');
       if (!api) {
         return (
           consumptionNotice(store) +
-          `# ${entry.title}\n\n（该文档没有独立 API 章节，返回完整文档）\n\n${entry.doc}${optional}${demoList}`
+          `# ${entry.title}\n\n${entryUrlLine}（该文档没有独立 API 章节，返回完整文档）\n\n${entry.doc}${optional}${demoList}`
         );
       }
-      return consumptionNotice(store) + `# ${entry.title}\n\n${api}${optional}${demoList}`;
+      return consumptionNotice(store) + `# ${entry.title}\n\n${entryUrlLine}${api}${optional}${demoList}`;
     }
 
     case 'get_demo': {
@@ -393,10 +405,10 @@ function handleToolCall(store, name, args = {}) {
         return `没有找到与 "${args.query}" 相关的内容。请换用组件名或配置项关键词，或用 list_components 浏览。`;
       }
       return hits
-        .map(
-          (hit, i) =>
-            `## ${i + 1}. ${hit.source} > ${hit.heading}（相关度 ${hit.score.toFixed(2)}）\n\n${hit.snippet}${hit.snippet.length >= 400 ? '\n…（截断，用 get_component_docs / get_skill 看全文）' : ''}`
-        )
+        .map((hit, i) => {
+          const isTruncated = hit.truncated !== undefined ? hit.truncated : hit.snippet.length >= 400;
+          return `## ${i + 1}. ${hit.source} > ${hit.heading}（相关度 ${hit.score.toFixed(2)}）\n\n${hit.snippet}${isTruncated ? '\n…（截断，用 get_component_docs / get_skill 看全文）' : ''}`;
+        })
         .join('\n\n');
     }
 

@@ -349,3 +349,46 @@ test('FilePreview 的文档、Schema 与消费契约都说明 pptx 子路径的�
   assert.match(skill, /registerPptxRenderer\(\)/);
   assert.match(handleToolCall(real, 'search_docs', { query: 'registerPptxRenderer' }), /pptx/i);
 });
+
+test('MCP 索引包含在线文档地址、官方指南与近期更新日志，并支持 search_docs 与 get_component_docs 查询', () => {
+  const real = fs.existsSync(INDEX_PATH) ? new DocStore(INDEX_PATH) : null;
+  if (!real) return;
+
+  // 1. 站点元信息
+  assert.ok(real.index.siteInfo?.docsBaseUrl, '索引应包含 siteInfo.docsBaseUrl');
+  assert.equal(real.index.siteInfo.localDevCommand, 'pnpm dev');
+
+  // 2. list_components 附带在线文档地址
+  const listOut = handleToolCall(real, 'list_components');
+  assert.ok(listOut.includes(real.index.siteInfo.docsBaseUrl), 'list_components 应附带在线文档站地址');
+
+  // 3. 提问在线文档地址时，search_docs 应命中 site-links 并直接返回真实地址与正确启动命令
+  const urlSearch = handleToolCall(real, 'search_docs', { query: 'yss-ui 文档在线地址是什么' });
+  assert.ok(urlSearch.includes('https://iamyancong.github.io/yss-ui/'), '应直接返回在线文档站地址');
+  assert.ok(urlSearch.includes('site-links'), '应命中 site-links 速查指南');
+
+  // 4. 专题指南搜索（大表性能 / JSP / 常见问题排查）与全文读取
+  const perfSearch = handleToolCall(real, 'search_docs', { query: '大表性能优化 虚拟滚动' });
+  assert.ok(perfSearch.includes('table-perf-handbook'), '应命中大表性能手册');
+
+  const installDoc = handleToolCall(real, 'get_component_docs', { name: 'installation' });
+  assert.ok(installDoc.includes('# 安装'), 'get_component_docs 应支持按指南 id 读取全文');
+  assert.ok(installDoc.includes('https://iamyancong.github.io/yss-ui/guide/installation'), '指南应附带在线链接');
+
+  const siteDoc = handleToolCall(real, 'get_component_docs', { name: '在线文档地址' });
+  assert.ok(siteDoc.includes('pnpm dev'), 'site-links 指南应明确本地启动命令为 pnpm dev');
+
+  // 5. 更新日志检索
+  const changelogDoc = handleToolCall(real, 'get_component_docs', { name: 'changelog-components' });
+  assert.ok(changelogDoc.includes('Components 组件库更新日志'), '应支持查询组件库更新日志摘要');
+
+  // 6. 组件文档也附带在线文档地址
+  const tableDoc = handleToolCall(real, 'get_component_docs', { name: 'YTable' });
+  assert.ok(tableDoc.includes('https://iamyancong.github.io/yss-ui/components/table'), '组件文档应附带在线链接');
+});
+
+test('旧索引缺少 guides/siteInfo 时保持向后兼容', () => {
+  const legacyStore = new DocStore(MOCK_INDEX);
+  assert.equal(legacyStore.resolveGuide('installation'), null);
+  assert.ok(handleToolCall(legacyStore, 'get_component_docs', { name: 'NonExistentComponent' }).includes('未找到'));
+});

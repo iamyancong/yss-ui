@@ -21,6 +21,16 @@ const ROOT_DIR = path.join(__dirname, '../../..');
 /** 文档目录。 */
 const DOCS_DIR = path.join(ROOT_DIR, 'docs');
 
+/** 公开在线文档站基址（与 scripts/docs/generate-llms.js 保持一致）。 */
+const DOCS_BASE_URL = (process.env.DOCS_BASE_URL || 'https://iamyancong.github.io/yss-ui').replace(/\/+$/, '');
+
+/** YSS 体系官网与开源仓库地址。 */
+const ECOSYSTEM_URL = 'https://iamyancong.github.io/';
+const REPOSITORY_URL = 'https://github.com/iamyancong/yss-ui';
+
+/** 每个更新日志文件纳入 MCP 索引的最近版本数上限（控制 index.json 体积）。 */
+const MAX_CHANGELOG_RELEASES = 8;
+
 /** Skill 源码目录。 */
 const SKILLS_DIR = path.join(ROOT_DIR, 'packages/skills');
 
@@ -307,6 +317,232 @@ function buildSkills() {
 }
 
 /**
+ * 从 Markdown 原文提取标题（优先 frontmatter title，其次一级标题）。
+ *
+ * @param {string} raw markdown 原文
+ * @param {string} fallback 兜底标题
+ * @returns {string} 标题文本
+ */
+function extractTitleFromMarkdown(raw, fallback) {
+  const fmTitle = raw.match(/^---\r?\n[\s\S]*?^title:\s*['"]?([^\r\n'"]+)['"]?$/m)?.[1]?.trim();
+  if (fmTitle) return fmTitle;
+  const h1 = stripFrontmatter(raw)
+    .match(/^#\s+(.+)$/m)?.[1]
+    ?.trim();
+  return h1 || fallback;
+}
+
+/**
+ * 截取更新日志前 N 个版本记录，避免历史全量日志过度膨胀索引体积。
+ *
+ * @param {string} raw changelog markdown 原文
+ * @param {number} [maxReleases=MAX_CHANGELOG_RELEASES] 保留版本数
+ * @returns {string} 精简后的正文
+ */
+function extractRecentChangelog(raw, maxReleases = MAX_CHANGELOG_RELEASES) {
+  const body = stripFrontmatter(raw);
+  const lines = body.split(/\r?\n/);
+  const releaseIndices = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (/^##\s+(?:v?\d+\.\d+\.\d+|\[v?\d+\.\d+\.\d+\])/.test(lines[i])) {
+      releaseIndices.push(i);
+    }
+  }
+  if (releaseIndices.length <= maxReleases) {
+    return body;
+  }
+  const cutoff = releaseIndices[maxReleases];
+  const kept = lines.slice(0, cutoff).join('\n').trim();
+  return `${kept}\n\n> 以上为最近 ${maxReleases} 个版本记录，完整历史请访问在线更新日志。`;
+}
+
+/**
+ * 组装公开文档站元信息。
+ *
+ * @param {string} componentsVersion 组件库当前版本
+ * @param {string} mcpVersion MCP 当前版本
+ * @param {string} skillsVersion Skills 当前版本
+ * @returns {object} 站点与包元信息
+ */
+function buildSiteInfo(componentsVersion, mcpVersion, skillsVersion) {
+  return {
+    docsBaseUrl: DOCS_BASE_URL,
+    ecosystemUrl: ECOSYSTEM_URL,
+    repositoryUrl: REPOSITORY_URL,
+    llmsUrl: `${DOCS_BASE_URL}/llms.txt`,
+    llmsFullUrl: `${DOCS_BASE_URL}/llms-full.txt`,
+    npmScope: '@yss-ui',
+    localDevCommand: 'pnpm dev',
+    versions: {
+      components: componentsVersion,
+      mcp: mcpVersion,
+      skills: skillsVersion,
+    },
+  };
+}
+
+/**
+ * 构建指南、在线地址入口、生态资源与近期更新日志索引。
+ *
+ * @param {object} sidebar Dumi sidebar 配置
+ * @param {object} siteInfo 站点元信息
+ * @returns {Array<{id: string, type: string, link: string, url: string, title: string, category: string, keywords: string, doc: string}>} 指南条目列表
+ */
+function buildGuides(sidebar, siteInfo) {
+  const guides = [];
+  const seenFiles = new Set();
+
+  // 1. 内置在线文档地址与常用入口速查页，确保提问网址/仓库/CLI 时稳定命中
+  const siteLinksDoc = [
+    '# YSS UI 在线文档地址与常用入口',
+    '',
+    '## 在线文档与站点地址',
+    '',
+    `- **YSS UI 在线文档站首页**：${siteInfo.docsBaseUrl}/`,
+    `- **快速开始与指南**：${siteInfo.docsBaseUrl}/guide`,
+    `- **安装指南**：${siteInfo.docsBaseUrl}/guide/installation`,
+    `- **组件文档总览**：${siteInfo.docsBaseUrl}/components`,
+    `- **Hooks 文档**：${siteInfo.docsBaseUrl}/hooks`,
+    `- **Utils 工具文档**：${siteInfo.docsBaseUrl}/utils`,
+    `- **AI Skills 技能文档**：${siteInfo.docsBaseUrl}/skills`,
+    `- **MCP Server 集成指南**：${siteInfo.docsBaseUrl}/guide/mcp`,
+    `- **版本更新日志**：${siteInfo.docsBaseUrl}/changelog`,
+    `- **YSS 体系官网**：${siteInfo.ecosystemUrl}`,
+    `- **GitHub 开源仓库**：${siteInfo.repositoryUrl}`,
+    `- **LLMs 索引文件**：${siteInfo.llmsUrl}`,
+    `- **LLMs 全量文档**：${siteInfo.llmsFullUrl}`,
+    '',
+    '## 核心 npm 包与常用命令',
+    '',
+    `- **核心组件库**：\`@yss-ui/components\`（当前索引版本 v${siteInfo.versions.components}）`,
+    `- **配套包**：\`@yss-ui/hooks\`、\`@yss-ui/utils\`、\`@yss-ui/theme\`、\`@yss-ui/create\`、\`@yss-ui/mcp\`（v${siteInfo.versions.mcp}）、\`@yss-ui/skills\`（v${siteInfo.versions.skills}）、\`@yss-ui/skills-cli\``,
+    '- **新建微应用工程**：`pnpm create yss-app` 或 `npx @yss-ui/create`',
+    '- **一键安装 MCP 到 IDE**：`npx -y @yss-ui/mcp install`',
+    '- **同步官方开发 Skills**：`npx -y @yss-ui/skills-cli sync`',
+    `- **组件库源码仓库本地启动文档站**：\`${siteInfo.localDevCommand}\`（非 \`pnpm docs:dev\`）`,
+    '',
+    '## 反馈与社区',
+    '',
+    `- **GitHub Issues**：${siteInfo.repositoryUrl}/issues`,
+    `- **源码仓库**：${siteInfo.repositoryUrl}`,
+  ].join('\n');
+
+  guides.push({
+    id: 'site-links',
+    type: 'guide',
+    link: '/',
+    url: `${siteInfo.docsBaseUrl}/`,
+    title: 'YSS UI 在线文档地址与常用入口',
+    category: '在线地址与入口',
+    keywords:
+      '文档地址 在线地址 在线文档 官网 网站 网址 链接 URL github 仓库 npm llms llms.txt 本地启动 pnpm dev 安装 命令 入口',
+    doc: siteLinksDoc,
+  });
+
+  // 2. 按 Dumi /guide sidebar 顺序收录全部指南
+  for (const group of sidebar['/guide'] || []) {
+    for (const item of group.children || []) {
+      const link = item.link;
+      const mdPath = link === '/guide' ? path.join(DOCS_DIR, 'guide', 'index.md') : linkToFilePath(link);
+      if (!fs.existsSync(mdPath)) continue;
+      seenFiles.add(path.resolve(mdPath));
+      const raw = fs.readFileSync(mdPath, 'utf8');
+      const id = link === '/guide' ? 'guide-index' : link.replace(/^\/guide\//, '');
+      guides.push({
+        id,
+        type: 'guide',
+        link,
+        url: `${siteInfo.docsBaseUrl}${link}`,
+        title: item.title || extractTitleFromMarkdown(raw, id),
+        category: group.title || '指南',
+        keywords: `${id} ${item.title || ''} 指南`,
+        doc: stripFrontmatter(raw),
+      });
+    }
+  }
+
+  // 3. 补录 docs/guide 目录下未挂入侧边栏但实用的专题指南（大表性能、JSP、故障排查、CI、发版等）
+  const guideDir = path.join(DOCS_DIR, 'guide');
+  if (fs.existsSync(guideDir)) {
+    const extraFiles = fs
+      .readdirSync(guideDir, { withFileTypes: true })
+      .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+      .map(entry => entry.name)
+      .sort();
+
+    for (const fileName of extraFiles) {
+      const fullPath = path.resolve(guideDir, fileName);
+      if (seenFiles.has(fullPath)) continue;
+      seenFiles.add(fullPath);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+      const slug = fileName.replace(/\.md$/, '');
+      const id = slug === 'index' ? 'guide-index' : slug;
+      const link = slug === 'index' ? '/guide' : `/guide/${slug}`;
+      const title = extractTitleFromMarkdown(raw, slug);
+      guides.push({
+        id,
+        type: 'guide',
+        link,
+        url: `${siteInfo.docsBaseUrl}${link}`,
+        title,
+        category: '专题与排查指南',
+        keywords: `${slug} ${title} 指南 排查`,
+        doc: stripFrontmatter(raw),
+      });
+    }
+  }
+
+  // 4. 收录 docs/resources.md（Formily 生态与常用平台入口）
+  const resourcesPath = path.join(DOCS_DIR, 'resources.md');
+  if (fs.existsSync(resourcesPath)) {
+    const raw = fs.readFileSync(resourcesPath, 'utf8');
+    guides.push({
+      id: 'resources',
+      type: 'guide',
+      link: '/resources',
+      url: `${siteInfo.docsBaseUrl}/resources`,
+      title: extractTitleFromMarkdown(raw, '生态资源与常用入口'),
+      category: '在线地址与入口',
+      keywords: '资源 入口 formily 文档 雨燕 官网 链接',
+      doc: stripFrontmatter(raw),
+    });
+  }
+
+  // 5. 收录各包近期更新日志摘要（每包最近 8 个版本）
+  const changelogSpecs = [
+    {
+      file: 'components.md',
+      id: 'changelog-components',
+      link: '/changelog/components',
+      title: 'Components 组件库更新日志',
+    },
+    { file: 'hooks.md', id: 'changelog-hooks', link: '/changelog/hooks', title: 'Hooks 更新日志' },
+    { file: 'utils.md', id: 'changelog-utils', link: '/changelog/utils', title: 'Utils 工具库更新日志' },
+    { file: 'create.md', id: 'changelog-create', link: '/changelog/create', title: 'Create 脚手架更新日志' },
+    { file: 'skills.md', id: 'changelog-skills', link: '/changelog/skills', title: 'Skills 技能更新日志' },
+    { file: 'mcp.md', id: 'changelog-mcp', link: '/changelog/mcp', title: 'MCP 文档服务更新日志' },
+  ];
+
+  for (const spec of changelogSpecs) {
+    const fullPath = path.join(DOCS_DIR, 'changelog', spec.file);
+    if (!fs.existsSync(fullPath)) continue;
+    const raw = fs.readFileSync(fullPath, 'utf8');
+    guides.push({
+      id: spec.id,
+      type: 'changelog',
+      link: spec.link,
+      url: `${siteInfo.docsBaseUrl}${spec.link}`,
+      title: spec.title,
+      category: '更新日志',
+      keywords: `${spec.id} ${spec.title} changelog 更新日志 版本 发布 变更`,
+      doc: extractRecentChangelog(raw, MAX_CHANGELOG_RELEASES),
+    });
+  }
+
+  return guides;
+}
+
+/**
  * 从 packages/skills/rules/ 生成 MCP 使用的 codegenRules 规则文本。
  *
  * @param {string} [rulesDir] 规则源目录绝对路径
@@ -322,6 +558,8 @@ function main() {
   const componentsPackage = JSON.parse(
     fs.readFileSync(path.join(ROOT_DIR, 'packages/components/package.json'), 'utf8')
   );
+  const mcpPackage = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
+  const skillsPackage = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'packages/skills/package.json'), 'utf8'));
   const consumptionPolicy = JSON.parse(
     fs.readFileSync(path.join(ROOT_DIR, 'packages/components/consumption-policy.json'), 'utf8')
   );
@@ -356,14 +594,19 @@ function main() {
     }
   }
 
+  const siteInfo = buildSiteInfo(componentsPackage.version, mcpPackage.version, skillsPackage.version);
+  const guides = buildGuides(sidebar, siteInfo);
+
   const index = {
     generatedAt: new Date().toISOString(),
     componentsVersion: componentsPackage.version,
+    siteInfo,
     entries: [
       ...buildEntries(sidebar['/components'], 'component'),
       ...buildEntries(sidebar['/hooks'], 'hook'),
       ...buildEntries(sidebar['/utils'], 'util'),
     ],
+    guides,
     skills: buildSkills(),
     codegenRules: buildCodegenRules(),
     consumptionContract: {
@@ -384,7 +627,7 @@ function main() {
   const demoCount = index.entries.reduce((sum, entry) => sum + entry.demos.length, 0);
   const schemaCount = Object.keys(index.schemas || {}).length;
   console.log(
-    `✅ 已生成索引: ${index.entries.length} 个文档条目（${demoCount} 个 demo、${schemaCount} 个 Schema）、${index.skills.length} 个 skill，共 ${size} KB`
+    `✅ 已生成索引: ${index.entries.length} 个组件/Hook/工具条目（${demoCount} 个 demo、${schemaCount} 个 Schema）、${index.guides.length} 个指南/日志条目、${index.skills.length} 个 skill，共 ${size} KB`
   );
   console.log(`   -> ${path.relative(ROOT_DIR, OUTPUT_PATH)}`);
 }
@@ -395,4 +638,7 @@ if (require.main === module) {
 
 module.exports = {
   buildCodegenRules,
+  buildGuides,
+  buildSiteInfo,
+  extractRecentChangelog,
 };
