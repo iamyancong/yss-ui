@@ -40,7 +40,8 @@
   <a href="#-快速开始">🚀 快速开始</a> •
   <a href="#-ai-原生生态集成">🤖 AI 生态</a> •
   <a href="#-开源协作流程">💻 协作流程</a> •
-  <a href="#️-ci-自动化门禁与发版">🛡️ 门禁与发版</a>
+  <a href="#️-ci-自动化门禁与发版">🛡️ 门禁与发版</a> •
+  <a href="#-open-source-impact--maintainer-workflows">🌍 Open Source Impact</a>
 </p>
 
 ---
@@ -376,6 +377,29 @@ node scripts/release-changed.js patch --dry
 - **提交缺陷或建议**：如果在使用过程中遇到问题，欢迎提交 [GitHub Issues](https://github.com/iamyancong/yss-ui/issues)。
 - **贡献代码或文档**：详细的代码组织规则、组件 hooks 拆分要求与测试指引请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
 - **安全问题反馈**：如发现敏感信息泄漏或严重安全隐患，请直接与项目负责人联系。
+
+---
+
+## 🌍 Open Source Impact & Maintainer Workflows
+
+YSS UI is an MIT-licensed, AI-ready enterprise frontend infrastructure project built on Vue 3 and TypeScript. The project combines reusable UI components, composable hooks, developer utilities, design tokens, MCP tooling, and AI agent skills within a modular open-source ecosystem.
+
+Its MCP server enables coding agents, including OpenAI Codex, to retrieve accurate component APIs, official examples, and development guidelines, reducing incorrect code generation. YSS UI is also used by Yuyan, an open-source cross-platform development and deployment application, demonstrating its practical integration into a larger software project.
+
+**Ongoing maintenance includes:**
+
+- Component development and regression testing.
+- MCP documentation and API synchronization.
+- AI agent skills and coding guidelines.
+- Dependency security and compatibility maintenance.
+- Automated CI/CD and multi-package npm releases.
+- Issue triage and downstream integration support.
+
+Support from the Codex for Open Source program would help improve maintenance efficiency, strengthen automated testing, accelerate issue resolution, and improve the reliability of AI-assisted development workflows.
+
+**Project documentation:** https://iamyancong.github.io/yss-ui/
+**MCP package:** https://www.npmjs.com/package/@yss-ui/mcp
+**Downstream application:** https://github.com/iamyancong/yuyan
 
 ---
 
