@@ -5,20 +5,20 @@
 <h1 align="center">YSS UI</h1>
 
 <p align="center">
-  <b>基于 Vue 3、Ant Design Vue 与 VXE-Table 的企业级中后台前端工程与组件库体系</b>
-</p>
-
-<p align="center">
-  内置高性能表格 / 动态表单 / 自适应布局 Hooks / 主题 Token 系统，并原生提供领先的 AI 研发智能体套件（MCP & Skills）
-</p>
-
-<p align="center">
   <b>AI-Native Frontend Infrastructure for Vue 3</b>
 </p>
 
 <p align="center">
   Enterprise UI Components, MCP Server, Agent Skills<br />
   and Developer Tooling for AI-Assisted Development.
+</p>
+
+<p align="center">
+  <b>基于 Vue 3、Ant Design Vue 与 VXE-Table 的企业级中后台前端工程与组件库体系</b>
+</p>
+
+<p align="center">
+  内置高性能表格 / 动态表单 / 自适应布局 Hooks / 主题 Token 系统，并原生提供领先的 AI 研发智能体套件（MCP & Skills）
 </p>
 
 <p align="center">
@@ -454,9 +454,9 @@ We aim to leverage AI-assisted development tools, including OpenAI Codex, to acc
 
 **Project links:**
 
-- **Project documentation:** [https://iamyancong.github.io/yss-ui/](https://iamyancong.github.io/yss-ui/)
-- **MCP package:** [https://www.npmjs.com/package/@yss-ui/mcp](https://www.npmjs.com/package/@yss-ui/mcp)
-- **Downstream application:** [https://github.com/iamyancong/yuyan](https://github.com/iamyancong/yuyan)
+- [Project documentation](https://iamyancong.github.io/yss-ui/)
+- [MCP package](https://www.npmjs.com/package/@yss-ui/mcp)
+- [Downstream application](https://github.com/iamyancong/yuyan)
 
 ---
 
