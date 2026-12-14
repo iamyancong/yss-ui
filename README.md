@@ -13,6 +13,15 @@
 </p>
 
 <p align="center">
+  <b>AI-Native Frontend Infrastructure for Vue 3</b>
+</p>
+
+<p align="center">
+  Enterprise UI Components, MCP Server, Agent Skills<br />
+  and Developer Tooling for AI-Assisted Development.
+</p>
+
+<p align="center">
   <a href="https://github.com/iamyancong/yss-ui/actions/workflows/ci.yml">
     <img src="https://github.com/iamyancong/yss-ui/actions/workflows/ci.yml/badge.svg" alt="CI / CD Pipeline" />
   </a>
@@ -21,6 +30,18 @@
   </a>
   <a href="https://github.com/iamyancong/yss-ui/blob/main/LICENSE">
     <img src="https://img.shields.io/github/license/iamyancong/yss-ui" alt="MIT License" />
+  </a>
+  <a href="https://www.npmjs.com/package/@yss-ui/components">
+    <img src="https://img.shields.io/npm/v/@yss-ui/components?label=%40yss-ui%2Fcomponents" alt="npm Version" />
+  </a>
+  <a href="https://www.npmjs.com/package/@yss-ui/components">
+    <img src="https://img.shields.io/npm/dm/@yss-ui/components?label=components%20downloads" alt="Components Downloads" />
+  </a>
+  <a href="https://www.npmjs.com/package/@yss-ui/mcp">
+    <img src="https://img.shields.io/npm/v/@yss-ui/mcp?label=%40yss-ui%2Fmcp" alt="MCP Version" />
+  </a>
+  <a href="https://www.npmjs.com/package/@yss-ui/mcp">
+    <img src="https://img.shields.io/npm/dm/@yss-ui/mcp?label=MCP%20downloads" alt="MCP Downloads" />
   </a>
   <a href="https://nodejs.org">
     <img src="https://img.shields.io/badge/node-%3E%3D22.10.0-brightgreen.svg" alt="Node.js Requirement" />
