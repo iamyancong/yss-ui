@@ -416,11 +416,17 @@ Its MCP server enables coding agents, including OpenAI Codex, to retrieve accura
 - Automated CI/CD and multi-package npm releases.
 - Issue triage and downstream integration support.
 
-Support from the Codex for Open Source program would help improve maintenance efficiency, strengthen automated testing, accelerate issue resolution, and improve the reliability of AI-assisted development workflows.
+### Future Development & Maintenance
 
-**Project documentation:** https://iamyancong.github.io/yss-ui/
-**MCP package:** https://www.npmjs.com/package/@yss-ui/mcp
-**Downstream application:** https://github.com/iamyancong/yuyan
+Our ongoing roadmap focuses on improving component reliability, expanding MCP capabilities, strengthening automated regression testing, and enhancing AI agent interoperability.
+
+We aim to leverage AI-assisted development tools, including OpenAI Codex, to accelerate issue resolution, improve code review efficiency, maintain API compatibility, and deliver reliable releases to the open-source community.
+
+**Project links:**
+
+- **Project documentation:** [https://iamyancong.github.io/yss-ui/](https://iamyancong.github.io/yss-ui/)
+- **MCP package:** [https://www.npmjs.com/package/@yss-ui/mcp](https://www.npmjs.com/package/@yss-ui/mcp)
+- **Downstream application:** [https://github.com/iamyancong/yuyan](https://github.com/iamyancong/yuyan)
 
 ---
 
