@@ -407,7 +407,37 @@ YSS UI is an MIT-licensed, AI-ready enterprise frontend infrastructure project b
 
 Its MCP server enables coding agents, including OpenAI Codex, to retrieve accurate component APIs, official examples, and development guidelines, reducing incorrect code generation. YSS UI is also used by Yuyan, an open-source cross-platform development and deployment application, demonstrating its practical integration into a larger software project.
 
-**Ongoing maintenance includes:**
+### Quick Start for AI-Assisted Development
+
+```bash
+# 1. Install the component library
+pnpm add @yss-ui/components
+
+# 2. Register the MCP server with your coding agent
+#    (interactive picker, or name targets directly: cursor / codex / claude / trae / ...)
+npx -y @yss-ui/mcp install
+npx -y @yss-ui/mcp install cursor codex
+
+# 3. Sync the bundled agent skills and coding rules into your project
+npx -y @yss-ui/skills-cli sync
+```
+
+The installer only touches a single `yss-ui` entry and is safe to re-run. To configure an agent by hand, the server is a plain stdio process:
+
+```json
+{
+  "mcpServers": {
+    "yss-ui": {
+      "command": "npx",
+      "args": ["-y", "@yss-ui/mcp"]
+    }
+  }
+}
+```
+
+Once connected, ask the agent to call `list_components` on the `yss-ui` MCP server. A real tool call returns the shipped component inventory and version; a plain prose answer means the model is guessing from memory. The server exposes 11 tools, including `get_component_docs`, `get_component_schema`, `get_demo`, `get_codegen_rules`, and `search_docs`.
+
+### Ongoing Maintenance
 
 - Component development and regression testing.
 - MCP documentation and API synchronization.
