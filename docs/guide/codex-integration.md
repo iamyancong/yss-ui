@@ -8,7 +8,7 @@ toc: content
 
 本页只写 **Codex 专属** 的接入内容。MCP 工具清单、Skills 同步机制与常规安装命令分别维护在 [MCP Server 查询](/guide/mcp) 与 [Skills 技能同步](/guide/ai-skills)，本页不重复维护，只做引用与 Codex 侧补充。
 
-> 官方依据：[OpenAI Developers — Model Context Protocol](https://developers.openai.com/codex/mcp/)、[Config Basics](https://developers.openai.com/codex/config-basic/)（2026-12-14 核对）。英文 README 的 [OpenAI Codex Integration](../../README.en.md#9-openai-codex-integration) 章节提供面向国际开发者的摘要。
+> 官方依据：[OpenAI Developers — Model Context Protocol](https://developers.openai.com/codex/mcp/)、[Config Basics](https://developers.openai.com/codex/config-basic/)（2026-12-14 核对）。英文 README 的 [OpenAI Codex Integration](../../README.md#9-openai-codex-integration) 章节提供面向国际开发者的摘要。
 
 ## 1. 适用范围：CLI、IDE 扩展与桌面端
 

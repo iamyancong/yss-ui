@@ -96,11 +96,11 @@ pnpm dev
 pnpm quality
 ```
 
-- Commit messages: `<type>(<scope>): <subject>` (Conventional Commits, enforced by Husky + Commitlint). Scopes are enumerated in [.commitlintrc.js](.commitlintrc.js) and [README.md](README.md).
+- Commit messages: `<type>(<scope>): <subject>` (Conventional Commits, enforced by Husky + Commitlint). Scopes are enumerated in [.commitlintrc.js](.commitlintrc.js) and the [Chinese README](README.zh-CN.md#2-commit-message-提交规范-conventional-commits).
 - Open a PR against `main` and fill in [.github/pull_request_template.md](.github/pull_request_template.md).
 - Issue templates: [Bug report](.github/ISSUE_TEMPLATE/bug_report.yml), [Feature request](.github/ISSUE_TEMPLATE/feature_request.yml), [Documentation improvement](.github/ISSUE_TEMPLATE/documentation.yml).
 - Security issues: **never** use public issues — see [SECURITY.md](SECURITY.md).
-- The English project introduction is [README.en.md](README.en.md); roadmap and maintainer workflows are [ROADMAP.md](ROADMAP.md) and [MAINTAINERS.md](MAINTAINERS.md).
+- The project introduction is the English [README.md](README.md) (default), with a [简体中文 version](README.zh-CN.md); roadmap and maintainer workflows are [ROADMAP.md](ROADMAP.md) and [MAINTAINERS.md](MAINTAINERS.md).
 
 ### First Contribution Path
 
@@ -118,7 +118,7 @@ Labels are only recommended for tasks genuinely suitable for external contributo
 - Adding or improving a component Demo in `docs/**/demos/**` with a matching API table entry.
 - Extending the [test coverage matrix](docs/guide/test-coverage.md) backlog: modules with `0` test files or low line coverage (e.g. `theme/colors`, `utils/getUrlData`, `utils/clipboard`) — requires a `*.test.ts` under the matching package and `pnpm test:coverage`.
 - Reproducing and adding a minimal test case for open bugs [#97](https://github.com/iamyancong/yss-ui/issues/97) / [#99](https://github.com/iamyancong/yss-ui/issues/99) (do not close the issue unless the fix is complete).
-- Translating or polishing [README.en.md](README.en.md) against the real source (never invent APIs, versions or user numbers).
+- Keeping the [简体中文 README](README.zh-CN.md) in sync with the default English [README.md](README.md) (never invent APIs, versions or user numbers).
 
 Maintainers, not contributors, apply `good first issue` / `help wanted` labels; please do not label your own issue.
 

@@ -16,7 +16,7 @@ body:
     attributes:
       label: 文档范围 / Area
       options:
-        - 根目录 README / README.en.md
+        - 根目录 README（英文）/ README.zh-CN.md（中文）
         - 组件文档 docs/components/
         - 指南 docs/guide/（含 Codex 集成、开源影响力、生态）
         - 更新日志 docs/changelog/

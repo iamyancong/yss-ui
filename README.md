@@ -5,10 +5,6 @@
 <h1 align="center">YSS UI</h1>
 
 <p align="center">
-  <b>简体中文</b> | <a href="README.en.md">English</a>
-</p>
-
-<p align="center">
   <b>AI-Native Frontend Infrastructure for Vue 3</b>
 </p>
 
@@ -18,11 +14,7 @@
 </p>
 
 <p align="center">
-  <b>基于 Vue 3、Ant Design Vue 与 VXE-Table 的企业级中后台前端工程与组件库体系</b>
-</p>
-
-<p align="center">
-  内置高性能表格 / 动态表单 / 自适应布局 Hooks / 主题 Token 系统，并原生提供 MCP Server 与 Agent Skills 等 AI 辅助开发工具链
+  <b>English</b> | <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -59,100 +51,109 @@
 </p>
 
 <p align="center">
-  <a href="https://iamyancong.github.io/yss-ui">📖 在线文档</a> •
-  <a href="#-核心特性">✨ 核心特性</a> •
-  <a href="#-模块架构">📦 模块架构</a> •
-  <a href="#-快速开始">🚀 快速开始</a> •
-  <a href="#-ai-原生生态集成">🤖 AI 生态</a> •
-  <a href="#-开源协作流程">💻 协作流程</a> •
-  <a href="#️-ci-自动化门禁与发版">🛡️ 门禁与发版</a> •
-  <a href="#-open-source-impact--maintainer-workflows">🌍 Open Source Impact</a>
+  <a href="https://iamyancong.github.io/yss-ui">📖 Documentation</a> •
+  <a href="#2-why-yss-ui">✨ Why YSS UI</a> •
+  <a href="#4-architecture">📦 Architecture</a> •
+  <a href="#5-quick-start">🚀 Quick Start</a> •
+  <a href="#7-mcp-server">🤖 MCP Server</a> •
+  <a href="#9-openai-codex-integration">🧩 Codex</a> •
+  <a href="#11-open-source-impact">🌍 Impact</a> •
+  <a href="#14-roadmap">🗺️ Roadmap</a>
 </p>
 
 ---
 
-## ✨ 核心特性
+## 1. Project Overview
 
-- 📊 **企业级表格与行内编辑**：基于 `vxe-table 4.x` 深度封装的 `YTable` 与 `YEditTable`，开箱即用支持海量数据虚拟滚动、服务端分页、行拖拽排序、单元格动态校验、下拉选项联动与列设置持久化。
-- 📝 **复杂表单与联动生态**：基于 `@formily/vue 2.x` + Ant Design Vue 深度整合的 `YFormily`，支持 JSON Schema 驱动、字段级异步联动（`x-reactions`）、新增/编辑/查看三态自由切换与自适应网格布局。
-- 📐 **自适应布局 Hooks**：提供 `@yss-ui/hooks`（如 `useTableHeight`、`useTreeHeight` 等），彻底解决中后台复杂嵌套布局中的双滚动条、高度塌陷与视口抖动问题。
-- 🎨 **统一设计 Token**：`@yss-ui/theme` 提供主色/功能色色板、间距与字体排版等静态设计 Token；暗色等主题切换沿用业务侧 Ant Design Vue `ConfigProvider` 的 `theme` 配置，组件库暂不提供独立的暗色主题或 CSS 变量映射。
-- 🤖 **AI 辅助开发工具链**：
-  - **Model Context Protocol (MCP)**：官方提供 `@yss-ui/mcp` Server，支持 AI 智能体实时查询组件 API 与官方代码示例，把「凭记忆猜配置」变成「先查证再生成」。
-  - **AI Skills 规范注入**：通过 `@yss-ui/skills` 与 `@yss-ui/skills-cli`，将组件库开发规范、CRUD 模板与最佳实践同步到 Cursor、Claude、Trae 等 AI 辅助工具。
-  - **LLMs.txt 标准支持**：原生导出符合标准的 `llms.txt` / `llms-full.txt` 上下文文档。
-- ⚡ **现代工程底座**：采用 TypeScript 严格模式、pnpm Workspaces Monorepo 多包管理、Vitest 单元测试覆盖与 CI 质量门禁。
+YSS UI is a Vue 3 component library and developer toolchain for enterprise admin / mid-office applications, built on top of **Ant Design Vue 4** and **VXE-Table 4.19+**. It is maintained as a pnpm monorepo and published as independently versioned npm packages under the `@yss-ui` scope.
 
----
+What makes it different is that the library ships its **own documentation index as machine-readable data**. Alongside the components, the project publishes:
 
-## 📦 模块架构
+- `@yss-ui/mcp` — a local, read-only [Model Context Protocol](https://modelcontextprotocol.io) server that lets a coding agent query real component APIs, official Demo source, code-generation rules and Skills;
+- `@yss-ui/skills` + `@yss-ui/skills-cli` — development conventions ("Agent Skills") that can be synced into a project or an AI IDE;
+- `llms.txt` / `llms-full.txt` — a static full-document context export for tools without MCP support.
 
-YSS UI 采用 **pnpm Monorepo** 架构管理各个独立子包，按职责分层解耦，支持独立构建与增量发布：
+The project positioning is **"AI-Native Frontend Infrastructure for Vue 3"** (Chinese: 面向 AI Agent 的 Vue 3 企业级前端研发基础设施). In practice this means: the same source of truth that renders the documentation site is indexed and shipped to AI agents, so an agent can check a prop name instead of guessing it.
 
-| 子包目录 | npm 包名 | 职责与定位 |
-| :--- | :--- | :--- |
-| `packages/components` | [`@yss-ui/components`](packages/components) | **核心组件库**：包含 YTable、YFormily、YEditTable、YTree、YButton、YCard、YMonaco、YSheet、YEcharts 等组件 |
-| `packages/hooks` | [`@yss-ui/hooks`](packages/hooks) | **组合式 API 库**：`useTableHeight`、`useTreeHeight`、`useFullscreen`、`useLoading`、`usePollingTask`、`useUrlState` 等业务 Hooks |
-| `packages/utils` | [`@yss-ui/utils`](packages/utils) | **通用工具库**：格式化、日期处理、树形转换、Blob 文件下载（`handleBlobResponse`、`downloadBlob`）等 |
-| `packages/theme` | [`@yss-ui/theme`](packages/theme) | **静态设计 Token**：提供主色/功能色色板（`colors`）、间距（`spacing`）与字体排版（`typography`）配置 |
-| `packages/mcp` | [`@yss-ui/mcp`](packages/mcp) | **AI MCP 服务**：供智能体按需调用的 Model Context Protocol Server，提供组件文档与 Demo 精准检索 |
-| `packages/skills` | [`@yss-ui/skills`](packages/skills) | **AI 业务技能库**：涵盖 CRUD 规范、Formily 联动、表格开发、主题应用等全流程 AI 指引规范 |
-| `packages/skills-cli` | [`@yss-ui/skills-cli`](packages/skills-cli) | **AI 技能同步工具**：一键将官方 Skills 同步部署至业务项目或个人全局 AI IDE 的命令行工具 |
+- Repository: <https://github.com/iamyancong/yss-ui>
+- Documentation site: <https://iamyancong.github.io/yss-ui/>
+- License: MIT
+- Maintainer: [@iamyancong](https://github.com/iamyancong) (see [MAINTAINERS.md](MAINTAINERS.md))
 
----
+## 2. Why YSS UI
 
-## 🚀 快速开始
+Enterprise Vue 3 admin work has a few recurring, concrete problems:
 
-### 运行环境准备
+| Problem | How YSS UI addresses it |
+| --- | --- |
+| Large tables need virtual scrolling, server-side pagination, row drag, inline editing and column persistence | `YTable` / `YEditTable` wrap `vxe-table 4.19+` with `virtualXConfig` / `virtualYConfig`, `cellConfig.height` and standardized action columns |
+| Complex forms need JSON-Schema-driven fields, async linkage and add / edit / view modes | `YFormily` integrates `@formily/vue 2.x` + `@formily/antdv` with `x-reactions`, mode 0/1/2 and responsive grid layout |
+| Nested admin layouts produce double scrollbars, height collapse and viewport jitter | `@yss-ui/hooks` provides `useTableHeight`, `useTreeHeight`, `useFullscreen`, `useLoading`, `usePollingTask`, `useUrlState` |
+| AI coding agents invent prop names, slots and components that do not exist | The MCP server exposes 11 read-only tools backed by an offline index; `get_component_schema`, `get_component_docs`, `get_demo` and `get_codegen_rules` give the agent verifiable data |
+| Team conventions are scattered across wikis and IDE configs | `@yss-ui/skills-cli` syncs 40+ `SKILL.md` convention files into `.agents/skills/` and IDE-compatible directories |
+| Heavy engines (Monaco, ECharts, Univer) inflate the initial bundle | Official optional subpaths (`./table`, `./formily`, `./monaco`, `./echarts`, `./sheet`, …) plus an official Vite plugin that loads styles per component |
 
-在开始之前，请确保本地已满足以下环境要求：
-- **Node.js**：`>= 22.10.0`
-- **pnpm**：`>= 8.6.0`
+We do **not** claim that any tool eliminates model hallucination. The MCP index reduces guesswork by making the real API, Demo source and hard rules available at generation time; correctness still depends on the agent actually calling the tools and on the project's own tests.
 
-### 1. 在 Vue 3 业务项目中使用
+## 3. Core Features
 
-组件只需安装一个包；直接使用 Hooks、工具函数、主题 API 时再声明对应依赖：
+- **Table & inline editing** — `YTable`, `YEditTable`, virtual scrolling, server-side paging, row drag sorting, cell validation, linked dropdown options, persisted column settings.
+- **Schema forms** — `YFormily`, `YssFormily` (legacy alias), JSON Schema, field-level async reactions, add / edit / view tri-state, adaptive grid.
+- **Layout hooks** — six composables in `@yss-ui/hooks`.
+- **Design tokens** — `@yss-ui/theme` exports static `colors`, `spacing` and `typography` tokens. Dark-mode switching relies on Ant Design Vue `ConfigProvider` on the application side; the library does not ship an independent dark theme or CSS-variable mapping.
+- **AI integration surface** — MCP server (11 tools), Agent Skills, `llms.txt` / `llms-full.txt`, and an official Vite plugin with a machine-readable `consumption.json` contract.
+- **Engineering baseline** — TypeScript strict mode, pnpm workspaces, Vitest unit/component tests, API snapshot gate, automated multi-package releases and GitHub Actions CI.
+
+## 4. Architecture
+
+```
+Developer / AI Agent
+   │
+   ├── yss-ui MCP Server (stdio, offline index) ── 11 read-only tools
+   │        data/index.json ← docs/**/*.md + official Demos + packages/skills/*/SKILL.md + rules/
+   │
+   ├── Agent Skills (synced into project / IDE) ── .agents/skills/, .cursor/skills/, ...
+   │
+   └── llms.txt / llms-full.txt (static context fallback)
+                │
+                ▼
+   @yss-ui/components (Vue 3 SFC + official Vite plugin)
+        ├── @yss-ui/hooks      ├── @yss-ui/utils      ├── @yss-ui/theme
+        └── optional subpaths: /table /formily /monaco /echarts /sheet /file-preview
+```
+
+The monorepo is defined by `pnpm-workspace.yaml` (`packages/*` and `playground`). Each package has its own version and changelog under `docs/changelog/`. The MCP index is rebuilt from the documentation site sources at release time (`pnpm mcp:index`), and the release pipeline forces `@yss-ui/mcp` to ship whenever `@yss-ui/components` is published so the shipped index matches that release batch.
+
+**Skills single source of truth:** `packages/skills/*` is the only source; `docs/skills/*` and IDE directories are derived copies or links. Changes there require `pnpm sync:skills-docs` and `pnpm validate:skills`.
+
+## 5. Quick Start
+
+### Requirements
+
+- Node.js `>= 22.10.0`
+- pnpm `>= 8.6.0` (repo pins `pnpm@8.10.0`)
+
+### Use in a Vue 3 project
 
 ```bash
-# 安装组件库
 pnpm add @yss-ui/components
-# 按业务直接使用的 API 选择安装
+# Only if you directly use these APIs:
 pnpm add @yss-ui/hooks @yss-ui/utils @yss-ui/theme
 ```
 
-在组件中引入并使用：
-
-#### 默认写法：根入口具名导入与页面局部注册
+Default consumption is a single package, named imports from the root entry and local component registration (no global `app.use(YSSUI)`):
 
 ```vue
 <script setup lang="ts">
-import { YButton } from '@yss-ui/components';
+import { YButton, YTable, YFormily } from '@yss-ui/components';
 </script>
 
 <template>
-  <YButton>确认</YButton>
+  <YButton>Confirm</YButton>
 </template>
 ```
 
-Vite 6 新项目接入下方官方插件后，组件样式由插件关联加载。旧项目保留现有样式导入和兼容配置；接入官方插件后，`@yss-ui/components/style.css` 或 `@yss-ui/components/dist/style.css` 将转换为公共基础样式，并随实际组件补齐其样式。
-
-`@yss-ui/components/lite` 仍是可选公开入口，与根入口共享组件和语言状态；已有使用方式继续兼容。业务无需统一迁移到 lite 或功能子路径。
-
-#### 💡 重型组件解耦与官方子路径
-
-对于 Monaco 代码编辑器、ECharts 图表、Univer 电子表格等巨型引擎（合计可达 8MB~10MB+），组件库已实现按需异步加载与官方独立子路径支持：
-
-| 官方子路径 | 导出组件 / 能力 | 适用场景 |
-| :--- | :--- | :--- |
-| `@yss-ui/components/table` | `YTable`、`YEditTable` 及表格类型 | 表格与可编辑表格（1.6.7+） |
-| `@yss-ui/components/formily` | `YFormily`、`YssFormily` 及表单类型 | Schema 表单（1.6.7+） |
-| `@yss-ui/components/monaco` | `YMonaco`, `YMonacoDiff`, `ensureMonacoCss` 及相关类型 | 代码编辑、SQL / Nginx 配置比对 |
-| `@yss-ui/components/echarts` | `YEcharts` 及相关类型 | 大屏图表、数据可视化 |
-| `@yss-ui/components/sheet` | `YSheet`, `LocaleType` 及 Univer 配置接口 | 在线协同表格、电子表格工作簿 |
-
-> 默认仍从 `@yss-ui/components` 具名导入，并在页面局部注册。上述子路径是可选入口，不要求迁移旧代码。`optionalDependencies` 默认仍会安装；子路径和按需打包不代表安装树减重。是否进入首屏以实际 JS/CSS 依赖闭包和浏览器请求为准。
-
-#### 同包官方 Vite 插件（自 1.7.0 起已发布）
+Since `1.7.0`, the official Vite plugin ships in the same package (fully validated on **Vite 6**; Vite 5 is only verified at package-manager resolution level):
 
 ```ts
 import vue from '@vitejs/plugin-vue';
@@ -162,314 +163,210 @@ import { yssUi } from '@yss-ui/components/vite';
 export default defineConfig({ plugins: [vue(), yssUi()] });
 ```
 
-业务继续 `import { YButton, YTable, YFormily } from '@yss-ui/components'`；不增加功能包，不全局 `app.use(YSSUI)`。插件按语法节点选择组件入口，并按组件加载样式，兼容原有官方全量 CSS 导入和历史虚拟入口。`@yss-ui/components@1.7.0` 已发布，官方插件完整验收范围为 Vite 6，构建工具不进入浏览器代码。
+The plugin selects component entry points by syntax node and loads styles per component. Legacy projects can keep their existing full-CSS import and compatibility config. The authoritative machine-readable contract is `@yss-ui/components/consumption.json`, queryable through MCP `get_consumption_contract({ componentsVersion: "1.13.1" })`.
 
-旧项目仅升级组件库可保留现有配置；接入官方插件时，先确认安装包公开 `./vite`，再移除旧的 YSS 隔离/预构建插件和整包 `optimizeDeps.include`，不能同时启用。完整契约见 `@yss-ui/components/consumption.json`；AI 通过 MCP `get_consumption_contract` 查询目标版本。已发布的 1.6.6/1.6.7 不包含此新插件。实现说明、实测数据与 Issue #24/#25 评估见[统一消费报告](docs/guide/unified-consumption.md)。
+Optional public subpaths: `@yss-ui/components/table`, `/formily`, `/monaco`, `/echarts`, `/sheet`, `/file-preview`, `/lite`, `/locale`, `/vite`. These are entry points of the same package, not separate installs; `optionalDependencies` are still installed by default.
 
-
----
-
-### 2. 参与源码开发与文档预览
-
-克隆仓库并启动本地 Dumi 文档开发环境：
+### Work on the repository
 
 ```bash
-# 1. 克隆代码仓库
 git clone https://github.com/iamyancong/yss-ui.git
 cd yss-ui
-
-# 2. 安装项目全部依赖
 pnpm install
-
-# 3. 启动开发文档服务
-pnpm dev
+pnpm dev          # Dumi docs dev server on http://localhost:8000
+pnpm quality      # full local quality gate
 ```
 
-本地服务启动后，在浏览器访问 `http://localhost:8000` 即可浏览全量组件交互文档与实时 Demo。
+## 6. Package Ecosystem
 
----
+All packages below are publicly published on npm (verified 2026-12-14). Versions are the current `latest` dist-tags.
 
-## 🤖 AI 原生生态集成
+| Package | Version | Purpose |
+| --- | --- | --- |
+| `@yss-ui/components` | 1.13.1 | Core components: YTable, YFormily, YEditTable, YTree, YButton, YCard, YMonaco, YSheet, YEcharts, YFilePreview, YConditionBuilder, YFileImport, YCron, YMonthCalendar, YSplitPane, YConfigProvider |
+| `@yss-ui/hooks` | 1.3.0 | Composition API hooks |
+| `@yss-ui/utils` | 1.0.7 | Formatting, date, tree, Blob download (`handleBlobResponse`, `downloadBlob`) |
+| `@yss-ui/theme` | 1.0.4 | Static design tokens (`colors`, `spacing`, `typography`) |
+| `@yss-ui/mcp` | 0.16.2 | Offline documentation MCP server + one-command installer |
+| `@yss-ui/skills` | 1.15.0 | Agent Skills convention sources |
+| `@yss-ui/skills-cli` | 1.2.2 | `yss-skills sync` CLI |
+| `@yss-ui/create` / `create-yss-app` | 1.4.2 | Micro-frontend app scaffolding CLI |
 
-YSS UI 将组件文档、官方 Demo 与开发规范打成随包发布的离线索引，供 AI 辅助编程工具通过 MCP 按需查询。是否真正生效取决于智能体是否调用工具，以及项目自身的类型检查与测试；本项目不声称能够彻底消除模型幻觉。
+The published `./vite`, `/table`, `/formily` etc. entries are declared in `exports`; `consumption.json` describes the verified consumption contract for agents and tooling.
 
-```mermaid
-flowchart LR
-    A[开发者 / AI Agent] -->|自然语言编程| B[Cursor / Claude / Trae / Antigravity]
-    B -->|精准查阅 API & Demo| C["@yss-ui/mcp (MCP Server)"]
-    B -->|注入最佳工程实践| D["@yss-ui/skills (Skills)"]
-    B -->|读取全量规范上下文| E["llms-full.txt (LLM Context)"]
-    C & D & E -->|可核对的组件配置| F[高质量业务交付]
-```
+## 7. MCP Server
 
-### 1. AI 技能同步 (@yss-ui/skills-cli)
-将官方沉淀的企业级 CRUD 模板、Formily 规范与 Token 规则直接同步到业务项目或本机的 AI IDE 中：
+`@yss-ui/mcp` is a **read-only, zero-network, deterministic** stdio MCP server. Its index is bundled in the npm package, so a business project queries an offline snapshot rather than the repository working tree.
 
 ```bash
-# 同步 Skills 到当前项目和支持的 AI IDE（Cursor、Trae、Claude 等）
-pnpm sync:skills
-
-# 仅同步到本机用户级全局 AI 目录
-pnpm sync:skills:ides
+npx -y @yss-ui/mcp install                 # interactive target picker
+npx -y @yss-ui/mcp install cursor codex    # direct targets
+npx -y @yss-ui/mcp install cursor --global # global scope (where supported)
 ```
 
-### 2. 官方 MCP Server (@yss-ui/mcp)
-配置 `@yss-ui/mcp` 服务后，AI 智能体即可在对话中调用内置工具（如 `get_component_docs`、`get_demo`、`search_docs`），实现 **“查阅为先，拒绝猜测”** 的可靠生成。推荐使用一键安装器：
+The installer supports 12 targets (Cursor, Codex, Claude Code, Antigravity, Trae, Qoder, Kiro, Windsurf, VS Code Copilot, Cline, Gemini CLI, GitHub Copilot CLI). It only adds or updates the `yss-ui` entry and is safe to re-run; if a target config is corrupt it skips the file and prints a manual snippet. Codex uses TOML (`~/.codex/config.toml`), while the JSON targets use `mcpServers` (VS Code uses `servers`).
 
-```bash
-npx -y @yss-ui/mcp install                    # 交互式勾选 AI 工具
-npx -y @yss-ui/mcp install cursor codex       # 直接指定目标
-npx -y @yss-ui/mcp install cursor --global    # 写入全局配置（默认写当前项目）
-```
-
-支持 Cursor、Claude Code、Codex、Antigravity、Trae 等 12 个目标；只增改 `yss-ui` 单个条目，可重复安全执行。完整说明见 [packages/mcp/README.md](packages/mcp/README.md)。
-
-### 3. LLMs 上下文支持
-可直接向大模型投喂在线全量文档：
-- **全量上下文文档**：[https://iamyancong.github.io/yss-ui/llms-full.txt](https://iamyancong.github.io/yss-ui/llms-full.txt)
-- **文档索引导航**：[https://iamyancong.github.io/yss-ui/llms.txt](https://iamyancong.github.io/yss-ui/llms.txt)
-
----
-
-## 💻 开源协作流程
-
-我们非常欢迎社区贡献者参与到 YSS UI 的建设中！推荐遵循标准的 GitHub 工作流：
-
-```mermaid
-graph LR
-    A[Fork 仓库] --> B[创建分支 feature/xxx]
-    B --> C[本地编码与规范拆分]
-    C --> D[运行本地质检门禁]
-    D --> E[提交 Conventional Commit]
-    E --> F[推送到 Fork 仓库]
-    F --> G[向 main 分支发起 Pull Request]
-    G --> H[GitHub Actions 自动跑 CI 门禁]
-    H --> I[Maintainer Code Review]
-    I --> J[Squash & Merge 合并到 main]
-```
-
-### 1. 分支规范
-- 主开发分支统一为 **`main`**。
-- 贡献分支命名建议：
-  - 新功能：`feature/component-name` 或 `feat/xxx`
-  - 修复缺陷：`fix/issue-description`
-  - 文档调整：`docs/update-xxx`
-
-### 2. Commit Message 提交规范 (Conventional Commits)
-本项目配置了 Husky 与 Commitlint 强制门禁，提交信息必须严格遵循以下格式：
-
-```
-<type>(<scope>): <subject>
-```
-
-- **Type 类型**：
-  - `feat`: 新增功能 / 新组件
-  - `fix`: 修复缺陷
-  - `docs`: 文档变更
-  - `style`: 代码格式调整（不影响逻辑）
-  - `refactor`: 代码重构（非新增功能也非修复 bug）
-  - `perf`: 性能优化
-  - `test`: 单元测试补充或修复
-  - `build`: 构建打包或依赖配置
-  - `ci`: CI / CD 流程调整
-  - `chore`: 其他非源码变动的辅助事务
-
-- **Scope 范围**（对齐 Monorepo 包名）：
-  - `@yss-ui/components` (或 `components`)
-  - `@yss-ui/hooks` (或 `hooks`)
-  - `@yss-ui/utils` (或 `utils`)
-  - `@yss-ui/theme` (或 `theme`)
-  - `@yss-ui/mcp` (或 `mcp`)
-  - `@yss-ui/skills` (或 `skills`)
-  - `@yss-ui/skills-cli` (或 `skills-cli`)
-  - `docs`, `scripts`, `config`, `deps`
-
-**提交示例**：
-```bash
-# ✅ 正确提交示例
-git commit -m "feat(@yss-ui/components): YTable 新增行拖拽排序支持"
-git commit -m "fix(@yss-ui/hooks): useTableHeight 修复视口极值场景抖动"
-git commit -m "docs(components): 补充 YFormily 动态联动 demo"
-
-# ❌ 错误示例（将被 git hook 拦截拒绝）
-git commit -m "update table"          # 缺少 type 与 scope
-git commit -m "feat(table): 新功能。"  # 包含中文句号，scope 非标准包名
-```
-
----
-
-## 🛡️ CI 自动化门禁与发版
-
-### 1. GitHub Actions CI 质检网络
-
-每次向 `main` 分支提交代码或创建 Pull Request 时，[CI Pipeline](.github/workflows/ci.yml) 将自动并行触发 5 道严格的防护门禁：
-
-```mermaid
-flowchart TD
-    subgraph G1 [代码规范检查]
-        L1[ESLint & Stylelint 语法检查]
-    end
-    subgraph G2 [类型严格推导]
-        L2[vue-tsc 类型检查]
-    end
-    subgraph G3 [自动化测试套件]
-        L3[Vitest 单元测试 & 覆盖率]
-        L4[Node 测试套件]
-    end
-    subgraph G4 [安全审计与 AI 校验]
-        L5[敏感信息泄漏扫描]
-        L6[Skills 安全与触发率校验]
-    end
-    subgraph G5 [构建与集成验证]
-        L7[Monorepo 全包构建]
-        L8[下游包消费者集成消费测试]
-        L9[Dumi 文档契约验证]
-    end
-    subgraph G6 [持续部署]
-        D1[GitHub Pages 自动化在线部署]
-    end
-
-    G1 & G2 & G3 & G4 --> G5 --> D1
-```
-
----
-
-### 2. 多包增量发版机制 (Release Packages to npm)
-
-YSS UI 采用 **自动化精准发版策略**，各子包独立维护语义化版本（Semantic Versioning）：
-
-#### 🚀 GitHub Actions 一键发版
-拥有发版权限的维护者可在 GitHub 页面直接触发发版工作流：
-1. 访问仓库 **Actions** ➔ **[Release Packages to npm](.github/workflows/release.yml)**。
-2. 点击 **Run workflow**。
-3. 选择版本升级步长：`patch`（补丁）、`minor`（次版本）或 `major`（主版本）。
-4. （可选）勾选 `dry_run` 进行试运行预览，检查版本变更与待发包清单而不实际推送。
-5. 工作流将自动执行：
-   - 运行 `pnpm quality` 全量质量门禁；
-   - 自动运行 `scripts/release-changed.js` 检测仅有改动的子包；
-   - 更新子包版本号与各自分包的 `changelog.md`；
-   - 构建并将对应子包公开发布到 npm 官方镜像源；
-   - 自动创建 Git Tag 与 Commit 推回仓库，并发送发版通知。
-
-#### 💻 本地发版辅助命令
-在本地环境也可利用内置脚本进行便捷的变更检测与发版：
-
-```bash
-# 智能检测改动子包并进行 Patch 升级 (1.0.0 -> 1.0.1)
-pnpm release:smart:patch
-
-# 智能检测改动子包并进行 Minor 升级 (1.0.0 -> 1.1.0)
-pnpm release:smart:minor
-
-# 预览变更（Dry Run 模式，不影响任何实际文件）
-node scripts/release-changed.js patch --dry
-```
-
----
-
-## 🔧 常用开发命令清单
-
-| 命令 | 描述 |
-| :--- | :--- |
-| **本地开发与构建** | |
-| `pnpm dev` | 准备前置数据并启动 Dumi 开发文档服务（端口 8000） |
-| `pnpm build` | 构建并修复生产环境静态文档站点产物 |
-| `pnpm build:components` | 构建 Monorepo 下所有的 packages 子包源码 |
-| `pnpm preview` | 预览本地构建后的文档站点 |
-| **代码质量与测试** | |
-| `pnpm lint` | 运行 ESLint 并自动修复代码格式 |
-| `pnpm lint:style` | 运行 Stylelint 并自动修复样式格式 |
-| `pnpm type-check` | 运行 `vue-tsc` 进行严格 TypeScript 类型检查 |
-| `pnpm test:unit` | 运行 Vitest 单元测试 |
-| `pnpm test:coverage` | 运行单元测试并输出测试覆盖率报告 |
-| `pnpm test:package-consumer` | 构建组件并运行下游消费端模拟测试 |
-| `pnpm quality` | **全量质量门禁**：串行执行 Lint、类型、测试、消费端与文档校验 |
-| **AI 套件与技能维护** | |
-| `pnpm sync:skills` | 同步 Packages 内的官方 Skills 到仓库及支持的 AI IDE |
-| `pnpm sync:skills:ides` | 仅将 Skills 同步到本机的全局 IDE 配置目录 |
-| `pnpm validate:skills` | 验证 Skills 完整性、语法规范、触发准确度及安全性 |
-| `pnpm generate:llms` | 重新生成供大模型读取的 `llms.txt` 和 `llms-full.txt` |
-| **发版命令** | |
-| `pnpm release:smart:patch` | 智能检测改动并发布补丁版本（本地发版） |
-| `pnpm release:smart:minor` | 智能检测改动并发布次版本（本地发版） |
-
----
-
-## 🤝 贡献与社区
-
-感谢所有参与 YSS UI 建设的贡献者！
-
-- **提交缺陷或建议**：如果在使用过程中遇到问题，欢迎提交 [GitHub Issues](https://github.com/iamyancong/yss-ui/issues)。
-- **贡献代码或文档**：详细的代码组织规则、组件 hooks 拆分要求与测试指引请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- **维护者与治理**：实际维护流程与可验证链路见 [MAINTAINERS.md](MAINTAINERS.md)；公开路线图见 [ROADMAP.md](ROADMAP.md)；生态与下游应用见 [生态指南](docs/guide/ecosystem.md)，开源影响力数据见 [影响力证据](docs/guide/open-source-impact.md)，Codex 专项接入见 [Codex 集成指南](docs/guide/codex-integration.md)。
-- **安全问题反馈**：如发现敏感信息泄漏或严重安全隐患，请直接与项目负责人联系。
-
----
-
-## 🌍 Open Source Impact & Maintainer Workflows
-
-YSS UI is an MIT-licensed, AI-ready enterprise frontend infrastructure project built on Vue 3 and TypeScript. The project combines reusable UI components, composable hooks, developer utilities, design tokens, MCP tooling, and AI agent skills within a modular open-source ecosystem.
-
-Its MCP server enables coding agents, including OpenAI Codex, to retrieve accurate component APIs, official examples, and development guidelines, reducing incorrect code generation. YSS UI is also used by Yuyan, an open-source cross-platform development and deployment application, demonstrating its practical integration into a larger software project.
-
-### Quick Start for AI-Assisted Development
-
-```bash
-# 1. Install the component library
-pnpm add @yss-ui/components
-
-# 2. Register the MCP server with your coding agent
-#    (interactive picker, or name targets directly: cursor / codex / claude / trae / ...)
-npx -y @yss-ui/mcp install
-npx -y @yss-ui/mcp install cursor codex
-
-# 3. Sync the bundled agent skills and coding rules into your project
-npx -y @yss-ui/skills-cli sync
-```
-
-The installer only touches a single `yss-ui` entry and is safe to re-run. To configure an agent by hand, the server is a plain stdio process:
+Manual JSON configuration for most IDEs:
 
 ```json
 {
   "mcpServers": {
-    "yss-ui": {
-      "command": "npx",
-      "args": ["-y", "@yss-ui/mcp"]
-    }
+    "yss-ui": { "command": "npx", "args": ["-y", "@yss-ui/mcp"] }
   }
 }
 ```
 
-Once connected, ask the agent to call `list_components` on the `yss-ui` MCP server. A real tool call returns the shipped component inventory and version; a plain prose answer means the model is guessing from memory. The server exposes 11 tools, including `get_component_docs`, `get_component_schema`, `get_demo`, `get_codegen_rules`, and `search_docs`.
+**11 tools** (names and parameters are the shipped implementation, not illustrative):
 
-### Ongoing Maintenance
+| Tool | Parameters |
+| --- | --- |
+| `list_components` | `format?: "markdown" \| "toon"` |
+| `get_component_docs` | `name` (required), `section?: "api" \| "full"` |
+| `get_component_schema` | `name` (required), `detail?: "core" \| "all"`, `format?` |
+| `get_demo` | `component` (required), `demo?` |
+| `get_codegen_rules` | — |
+| `get_consumption_contract` | `componentsVersion?` |
+| `search_docs` | `query` (required), `limit?` (default 5, max 20) |
+| `list_skills` | `format?` |
+| `get_skill` | `name` (required), `include?: ("references" \| "scripts")[]`, `file?` |
+| `get_test_coverage` | `component?`, `format?` |
+| `preview_yss_schema` | `type?`, `title?`, `mode?`, `schema?`, `initialValues?`, `columns?`, `actionConfig?`, `pagination?`, `dataSource?` |
 
-- Component development and regression testing.
-- MCP documentation and API synchronization.
-- AI agent skills and coding guidelines.
-- Dependency security and compatibility maintenance.
-- Automated CI/CD and multi-package npm releases.
-- Issue triage and downstream integration support.
+The shipped index (`@yss-ui/mcp@0.16.2`, generated 2026-12-08) contains 27 component/hook/util entries, 179 official Demos, 17 component Schemas and 43 Skills; its `componentsVersion` is `1.13.0`. The index is tied to a **release batch**, not to the exact patch version of `@yss-ui/components` — use `get_consumption_contract({ componentsVersion })` to verify the version actually installed in the target project rather than assuming capabilities.
 
-### Future Development & Maintenance
+Verification: ask the agent to call `list_components` on the `yss-ui` server. A real tool call returns a component inventory and index version; a prose-only answer means the model answered from memory.
 
-Our ongoing roadmap focuses on improving component reliability, expanding MCP capabilities, strengthening automated regression testing, and enhancing AI agent interoperability.
+Full guide: [MCP Server 查询](docs/guide/mcp.md) (Chinese), [Codex Integration](docs/guide/codex-integration.md).
 
-We aim to leverage AI-assisted development tools, including OpenAI Codex, to accelerate issue resolution, improve code review efficiency, maintain API compatibility, and deliver reliable releases to the open-source community.
+## 8. Agent Skills
 
-**Project links:**
+`@yss-ui/skills` contains 40+ `SKILL.md` convention files, each with trigger conditions, hard constraints, standard code skeletons, delivery checklists and fallbacks. `@yss-ui/skills-cli` installs them:
 
-- [Project documentation](https://iamyancong.github.io/yss-ui/)
-- [English README](README.en.md) · [中文 README](README.md)
-- [MCP package](https://www.npmjs.com/package/@yss-ui/mcp)
-- [Codex integration guide](docs/guide/codex-integration.md) · [Open source impact](docs/guide/open-source-impact.md) · [Ecosystem](docs/guide/ecosystem.md) · [Maintainers](MAINTAINERS.md) · [Roadmap](ROADMAP.md)
-- [Downstream application](https://github.com/iamyancong/yuyan)
+```bash
+npx -y @yss-ui/skills-cli sync
+```
 
----
+The sync writes the primary directory `.agents/skills/` (the Agent Skills standard location), updates `.cursorrules` and `.agents/rules/yss-ai-skills.md` with the routing rules, and creates per-skill symlinks into `.agent/skills`, `.cursor/skills`, `.trae/skills`, `.claude/skills` for compatibility (copy fallback on Windows). It does not delete third-party skills. Options: `--force`, `--all`, `--local`, `--global`, `--global-only`, `--no-links`.
 
-## 📄 开源协议
+Skills with local execution scripts (for example `yss-create-microapp`) require a local install; the MCP `get_skill` tool explicitly warns about this and forbids writing replacement scripts. The full hard rules are hosted by MCP `get_codegen_rules`, generated from `packages/skills/rules/`.
 
-本项目基于 [MIT License](LICENSE) 协议开源。
+Repository maintenance commands: `pnpm sync:skills` (from local source), `pnpm sync:skills:ides` (user-level IDE dirs), `pnpm validate:skills` (structure, trigger evaluation, security scan), `pnpm build:ai-rules` (regenerates `.cursorrules` and the protected `AGENTS.md` block).
+
+## 9. OpenAI Codex Integration
+
+Codex CLI, the Codex IDE extension and the ChatGPT desktop app support MCP servers and share `config.toml` configuration. By default this is `~/.codex/config.toml`; project-scoped `.codex/config.toml` is loaded **only for trusted projects**. Codex uses TOML `[mcp_servers.<name>]` tables — **not** the `mcpServers` JSON format used by other IDEs.
+
+```bash
+npx -y @yss-ui/mcp install codex
+codex mcp list
+```
+
+```toml
+# ~/.codex/config.toml
+[mcp_servers.yss-ui]
+command = "npx"
+args = ["-y", "@yss-ui/mcp"]
+```
+
+Equivalent CLI form: `codex mcp add yss-ui -- npx -y @yss-ui/mcp`. Inside a Codex session, `/mcp` lists connected servers and tools. For skills and rules, run `npx -y @yss-ui/skills-cli sync` and keep `AGENTS.md` in the project root. The installer only replaces the `yss-ui` key lines and preserves other servers, comments and blank lines.
+
+See the dedicated [Codex Integration Guide](docs/guide/codex-integration.md) for scope, verification, troubleshooting, version compatibility and a reproducible component-generation workflow. A fully reproducible minimal project is in [examples/codex-quickstart/](examples/codex-quickstart/).
+
+## 10. Testing and Quality
+
+The local gate is `pnpm quality`, which runs lint, Stylelint, `vue-tsc --noEmit`, Vitest coverage, Node test suites, package-consumer integration tests, consumption matrix, API snapshot check, Skills validation, docs validation, docs build check and the AGENTS.md size check.
+
+Other useful commands:
+
+```bash
+pnpm test:unit            # Vitest unit/component tests
+pnpm test:coverage        # coverage report
+pnpm test:mcp             # MCP tool + installer tests
+pnpm test:package-consumer# built-tarball consumer simulation
+pnpm check:api-snapshot   # Props/Emits/Slots/Exposed baseline in api-snapshot/
+pnpm validate:docs        # documentation contract validation
+pnpm build:docs:check     # documentation site build check
+node scripts/release-changed.js patch --dry   # pre-submit release dry run
+```
+
+The published [test coverage matrix](docs/guide/test-coverage.md) reports a repository-wide **81.56% lines / 76.17% branches / 72.51% functions / 81.56% statements** at the time of its last generation, and also lists low-coverage modules honestly (e.g. `theme/colors` 0%, `utils/getUrlData` 10%). CI runs the same checks on every push and PR to `main` and deploys the documentation site to GitHub Pages on success.
+
+`api-snapshot/` holds baseline JSON for all exported component Props / Emits / Slots / Exposed and hook type signatures; deliberate API changes require regenerating the snapshot with `pnpm check:api-snapshot -- --update` plus a PR explanation.
+
+## 11. Open Source Impact
+
+All impact figures are verifiable public data. See [Open Source Impact](docs/guide/open-source-impact.md) for sources, time ranges and collection timestamps.
+
+npm download counts (official `api.npmjs.org`, period `2026-11-14` → `2026-12-13`, collected `2026-12-14`):
+
+| Package | Last 30 days | Last 7 days |
+| --- | --- | --- |
+| `@yss-ui/components` | 1,765 | 467 |
+| `@yss-ui/hooks` | 603 | 87 |
+| `@yss-ui/utils` | 412 | 70 |
+| `@yss-ui/theme` | 393 | 63 |
+| `@yss-ui/mcp` | 3,375 | 943 |
+| `@yss-ui/skills` | 1,840 | 140 |
+| `@yss-ui/skills-cli` | 819 | 74 |
+
+**Download counts are not unique users**: they include CI installs, repeated installs and mirror traffic, and must not be summed into a "user count". At collection time the GitHub repository had 2 stars, 0 forks, 18 open issues (including PRs), 17 published GitHub Releases, and 431 recorded Actions runs. Contributor records are dominated by the maintainer plus `github-actions[bot]` and `dependabot[bot]`; bot commits are not community contributions. No user counts, enterprise adoption figures or independent-contributor numbers are claimed.
+
+Dynamic badges and verifiable links are preferred over a bespoke statistics platform.
+
+## 12. Real-world Integrations
+
+- **Yuyan** (<https://github.com/iamyancong/yuyan>) — an open-source cross-platform desktop application developed by the **same maintainer** as YSS UI (not an independent third-party adopter). Its default branch `feat/github-actions-build` declares `@yss-ui/components ^1.13.1`, `@yss-ui/hooks ^1.2.1`, `@yss-ui/utils ^1.0.6` in `package.json`, and `vite.config.ts` splits `@yss-ui/components` into a `vendor-yss-ui` chunk with a dedicated Monaco isolation plugin. See [Ecosystem](docs/guide/ecosystem.md).
+- **Public npm consumers** — all seven `@yss-ui` packages are published on the public npm registry; download statistics and release tags above are the verifiable evidence of public consumption.
+- **AI tooling ecosystem** — the MCP installer targets 12 AI tools, Skills are additionally distributed via `skills.sh` (`iamyancong/yss-ui-skills`), and `llms.txt` is served from the documentation site.
+
+We do not publish customer names, internal project screenshots, private service addresses or enterprise adoption claims. Community usage reports are welcome via a voluntary [community showcase](docs/guide/ecosystem.md) entry.
+
+## 13. Maintainer Workflows
+
+Real, verifiable maintenance work includes issue triage, PR review, regression testing, API compatibility, dependency maintenance, security maintenance, release automation, documentation synchronization, MCP index synchronization and Agent Skills evaluation. See [MAINTAINERS.md](MAINTAINERS.md) for the traceable `Issue → fix commit / PR → regression test → Release` chains built from closed issues and published release tags.
+
+Representative example: Issue [#60](https://github.com/iamyancong/yss-ui/issues/60) (skills-cli `ensureGitIgnore` ignored entire `.cursor/` / `.claude/` directories) was fixed in `@yss-ui/skills-cli@1.2.2`, with a regression test in `packages/skills-cli/lib/sync.test.js`, and released as tag `skills-cli@1.2.2`. Currently open issues include [#97](https://github.com/iamyancong/yss-ui/issues/97) (YCron expression echo) and [#99](https://github.com/iamyancong/yss-ui/issues/99) (YTable `selectedRowKeys` fallback key behaviour) — both are **open**, not resolved.
+
+Automated releases are driven by `.github/workflows/release.yml`: `pnpm quality` → `scripts/release-changed.js` detects changed packages → version bump and per-package changelog → npm publish → Git tag and commit → post-release registry/tarball verification and npmmirror sync.
+
+## 14. Roadmap
+
+[ROADMAP.md](ROADMAP.md) classifies work into **Released / In Progress / Planned / Research**, each item linked to a real GitHub Issue, PR or Release. Highlights from the tracking issues:
+
+- [#89](https://github.com/iamyancong/yss-ui/issues/89) — Agentic frontend architecture evolution master plan (open)
+- [#93](https://github.com/iamyancong/yss-ui/issues/93) — enterprise AI component family (open)
+- [#94](https://github.com/iamyancong/yss-ui/issues/94) — SkillForge evaluation sandbox (open)
+- [#95](https://github.com/iamyancong/yss-ui/issues/95) — MCP App SDK & AG-UI Vue (open)
+
+Completed M0 items [#90](https://github.com/iamyancong/yss-ui/issues/90), [#91](https://github.com/iamyancong/yss-ui/issues/91), [#92](https://github.com/iamyancong/yss-ui/issues/92) were closed on 2026-12-01. Features still in the roadmap are not listed as shipped features above.
+
+## 15. Contributing
+
+Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) (Chinese core rules) and the [English quick guide](CONTRIBUTING.md#english-quick-guide).
+
+```bash
+git clone https://github.com/iamyancong/yss-ui.git
+cd yss-ui && pnpm install
+pnpm dev            # docs dev server
+pnpm quality        # must pass before submitting
+```
+
+- Branch from `main`: `feature/*`, `fix/*`, `docs/*`.
+- Commit messages follow Conventional Commits with an enumerated scope: `<type>(<scope>): <subject>` (husky + commitlint enforced).
+- PRs should link an issue, pass `pnpm quality`, and complete the [PR checklist](.github/pull_request_template.md) (behaviour changes, follow-up tracking, API snapshot, Skills consistency).
+- Issue templates: [Bug report](.github/ISSUE_TEMPLATE/bug_report.yml), [Feature request](.github/ISSUE_TEMPLATE/feature_request.yml), [Documentation improvement](.github/ISSUE_TEMPLATE/documentation.yml).
+- Before release: `node scripts/release-changed.js patch --dry` and per-package changelog entries under `docs/changelog/`.
+- `good first issue` / `help wanted` labels are only suggested for tasks genuinely suited to external contributors; see [CONTRIBUTING.md](CONTRIBUTING.md#good-first-issues).
+
+## 16. Security
+
+Please **do not** report vulnerabilities through public issues, PRs or discussions. Use GitHub private vulnerability reporting: <https://github.com/iamyancong/yss-ui/security/advisories/new>. Include the affected package/version, vulnerability type, minimal reproduction and any known mitigations. Do not include real internal addresses, credentials or business data.
+
+Maintainers acknowledge reports within 3 working days, assess impact, publish a fix and update the package changelog, and credit the reporter in the GitHub Security Advisory (with consent). Supported versions are the latest minor of each package; dependency updates are tracked by Dependabot. Full policy: [SECURITY.md](SECURITY.md). Community behaviour: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## 17. License
+
+[MIT License](LICENSE) © YSS UI maintainers and contributors.
 
 ---
 
