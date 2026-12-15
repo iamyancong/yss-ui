@@ -61,10 +61,10 @@ npx -y @yss-ui/mcp install cursor --global    # 写全局配置（默认写当�
 ## 验证调用成功
 
 1. **连接层**：工具的 MCP 面板中 `yss-ui` 已连接且有 11 个工具；或终端运行 `npx -y @yss-ui/mcp`，stderr 输出 `yss-mcp v<已安装版本> 已启动…` 即 server 正常。
-2. **调用层**：对 AI 说「用 yss-ui MCP 的 list_components 列出全部组件」——回复必须带工具调用卡片，且首行含真实版本号（如 `YSS UI v1.5.15`）。没有卡片、直接口头列组件 = 未调用，是凭记忆编的。
+2. **调用层**：对 AI 说「用 yss-ui MCP 的 list_components 列出全部组件」——回复必须带工具调用卡片，且首行含真实索引版本与生成时间（形如 `YSS UI v<索引版本>（索引生成于 <时间>…）`）。没有卡片、直接口头列组件 = 未调用，是凭记忆编的。
 3. **过程层**：让 AI 写组件代码时，应能看到 `get_component_docs` / `get_demo` 调用记录。不调用时可在项目规则中强制：「生成 YSS UI 代码前必须先用 yss-ui MCP 查询真实 API」。
 
-完整接入指南见文档站 `指南 → AI 工具集成 → MCP Server 查询`（`/guide/mcp`）。
+完整接入指南见文档站 `指南 → AI 工具集成 → MCP Server 查询`（`/guide/mcp`）；Codex 专属的 TOML 配置、项目可信机制、Skills/AGENTS.md 集成、故障排查与版本兼容性见 [Codex 集成指南](../../docs/guide/codex-integration.md)。
 
 ## 工具清单
 

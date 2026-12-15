@@ -10,6 +10,24 @@ toc: content
 
 YSS MCP 文档服务（`@yss-ui/mcp`）的版本更新记录。
 
+## v0.16.3
+
+`2026-12-15`
+
+### 🐛 Bug Fixes
+
+- **Codex TOML 安装器不再破坏其他 MCP 配置**：`install codex` 现在只更新 `[mcp_servers.yss-ui]` 区块内的 `command`/`args` 键值行，保留同一 `config.toml` 中其它 server、注释与空行；对已正确的配置返回 `unchanged` 且不重写文件（幂等）。写入失败时的手工配置兜底片段改为按目标格式输出 TOML 或 JSON。
+
+### 🧪 Test & Quality
+
+- 新增 3 条安装器回归测试：保留其它 server 与注释、缺失 `config.toml` 时创建标准 stdio 区块、Codex 目标使用 TOML 而非其它 IDE 的 `mcpServers` JSON。
+
+### ⚠️ 行为变化与升级说明
+
+- `install codex` 对已有 `[mcp_servers.yss-ui]` 区块不再整块替换，仅更新键值行；此前版本中若因整块替换丢失过注释或空行，升级后不会自动恢复，需用户手动补回。重复执行 `install codex` 现在不再产生文件写入。
+
+---
+
 ## v0.16.2
 
 `2026-12-08`

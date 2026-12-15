@@ -1,9 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { TOOL_DEFINITIONS } = require('./tools');
-const { TARGETS, run } = require('./install');
+const { TARGETS, run, writeCodexToml } = require('./install');
 
 test('install.js 正确导出 run 与 TARGETS（require 时不触发安装）', () => {
   assert.equal(typeof run, 'function', 'install.js 应导出 run 函数');
@@ -74,3 +75,66 @@ for (const doc of [
     assert.ok(matched, `文件 ${doc.name} 应包含「N 个工具」匹配`);
   });
 }
+
+/**
+ * 回归：Codex TOML 安装器曾把 [mcp_servers.yss-ui] 与下一个表之间的空行/注释
+ * 一并吞掉，且对已正确的配置仍返回 written。以下用例锁定「不破坏其他配置」契约。
+ */
+test('writeCodexToml 只更新 yss-ui 键值行，保留其他 server、注释与空行', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yss-codex-install-'));
+  const file = path.join(dir, 'config.toml');
+  const before = [
+    '# Global Codex config',
+    'model = "gpt-5"',
+    '',
+    '[mcp_servers.context7]',
+    'command = "npx"',
+    'args = ["-y", "@upstash/context7-mcp"]',
+    '',
+    '[mcp_servers.yss-ui]',
+    'command = "npx"',
+    'args = ["-y", "@yss-ui/mcp@old-version"]',
+    '',
+    '# IMPORTANT: keep this comment; it documents the figma server',
+    '[mcp_servers.figma]',
+    'command = "npx"',
+    'args = ["-y", "@figma/mcp"]',
+    '',
+    '[features]',
+    'web_search = true',
+    '',
+  ].join('\n');
+  fs.writeFileSync(file, before, 'utf8');
+
+  assert.equal(writeCodexToml(file), 'written');
+  const after = fs.readFileSync(file, 'utf8');
+  assert.ok(after.includes('# IMPORTANT: keep this comment; it documents the figma server'));
+  assert.ok(after.includes('[mcp_servers.context7]'));
+  assert.ok(after.includes('[mcp_servers.figma]'));
+  assert.ok(after.includes('[features]'));
+  assert.ok(after.includes('args = ["-y", "@upstash/context7-mcp"]'));
+  assert.ok(after.includes('args = ["-y", "@figma/mcp"]'));
+  assert.ok(after.includes('args = ["-y", "@yss-ui/mcp"]'));
+  assert.ok(!after.includes('@yss-ui/mcp@old-version'));
+  assert.equal(after, before.replace('args = ["-y", "@yss-ui/mcp@old-version"]', 'args = ["-y", "@yss-ui/mcp"]'));
+  assert.equal(writeCodexToml(file), 'unchanged', '重复执行应跳过');
+  assert.equal(fs.readFileSync(file, 'utf8'), after, '重复执行不得改动文件');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('writeCodexToml 在 config.toml 不存在时创建标准 stdio 区块', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yss-codex-install-'));
+  const file = path.join(dir, '.codex', 'config.toml');
+  assert.equal(writeCodexToml(file), 'written');
+  const content = fs.readFileSync(file, 'utf8');
+  assert.equal(content, '[mcp_servers.yss-ui]\ncommand = "npx"\nargs = ["-y", "@yss-ui/mcp"]\n');
+  assert.equal(writeCodexToml(file), 'unchanged');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Codex 目标使用 TOML 配置而非其他 IDE 的 mcpServers JSON', () => {
+  const codex = TARGETS.find(target => target.id === 'codex');
+  assert.ok(codex, 'TARGETS 中必须存在 codex 目标');
+  assert.equal(codex.resolve().format, 'toml');
+  assert.ok(codex.resolve().file.endsWith(path.join('.codex', 'config.toml')));
+});

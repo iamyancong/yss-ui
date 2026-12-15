@@ -205,8 +205,12 @@ const TARGETS = [
   },
 ];
 
-/** 手工配置片段（写入失败时给用户兜底）。 */
+/** Codex 安装器写入/兜底使用的 TOML args 行（与官方文档示例格式一致）。 */
+const CODEX_ARGS_LINE = `args = [${SERVER_ENTRY.args.map(arg => JSON.stringify(arg)).join(', ')}]`;
+
+/** 手工配置片段（写入失败时给用户兜底，按目标格式区分）。 */
 const MANUAL_SNIPPET = JSON.stringify({ mcpServers: { [SERVER_NAME]: SERVER_ENTRY } }, null, 2);
+const CODEX_MANUAL_SNIPPET = `[mcp_servers.${SERVER_NAME}]\ncommand = "${SERVER_ENTRY.command}"\n${CODEX_ARGS_LINE}\n`;
 
 /**
  * 合并写入 JSON 配置：只设置 jsonPath 下的 yss-ui 条目。
@@ -237,22 +241,37 @@ function writeJsonConfig(file, jsonPath) {
 }
 
 /**
- * 写入 Codex 的 TOML 配置：替换或追加 [mcp_servers.yss-ui] 区块。
+ * 写入 Codex 的 TOML 配置：只替换 [mcp_servers.yss-ui] 区块内的键值行。
+ *
+ * 区块边界之后的内容（空行、注释、其他 server 的表）一律原样保留，避免一次
+ * 安装就吞掉用户自己的注释；已符合推荐配置时返回 unchanged，保证可重复安全执行。
  *
  * @param {string} file config.toml 绝对路径
  * @returns {'written' | 'unchanged'} 写入结果
  */
 function writeCodexToml(file) {
-  const block = `[mcp_servers.${SERVER_NAME}]\ncommand = "npx"\nargs = ["-y", "@yss-ui/mcp"]\n`;
+  const block = `[mcp_servers.${SERVER_NAME}]\ncommand = "${SERVER_ENTRY.command}"\n${CODEX_ARGS_LINE}\n`;
   const content = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const headerRe = new RegExp(`^\\[mcp_servers\\.${SERVER_NAME}\\]\\s*$`, 'm');
+  // 只用 [ \t]* 收尾，避免 \s* 跨行吞掉 header 之后的换行。
+  const headerRe = new RegExp(`^\\[mcp_servers\\.${SERVER_NAME}\\][ \\t]*$`, 'm');
   const headerMatch = content.match(headerRe);
   if (headerMatch) {
     const start = headerMatch.index;
-    const rest = content.slice(start + headerMatch[0].length);
+    const afterHeader = start + headerMatch[0].length;
+    const rest = content.slice(afterHeader);
     const nextHeader = rest.search(/^\[/m);
-    const end = nextHeader === -1 ? content.length : start + headerMatch[0].length + nextHeader;
-    const replaced = `${content.slice(0, start)}${block}${content.slice(end)}`;
+    const end = nextHeader === -1 ? content.length : afterHeader + nextHeader;
+    const region = content.slice(start, end);
+    // 找出 yss-ui 自己的最后一条键值行；其后的空行与注释属于用户内容，必须保留。
+    const keyLineRe = /^[ \t]*[A-Za-z_][A-Za-z0-9_-]*[ \t]*=/;
+    const lines = region.split('\n');
+    let lastKeyLine = 0;
+    for (let i = 1; i < lines.length; i += 1) {
+      if (keyLineRe.test(lines[i])) lastKeyLine = i;
+    }
+    const trailing = lines.slice(lastKeyLine + 1).join('\n');
+    const replacedRegion = `${block.replace(/\n$/, '')}\n${trailing}`;
+    const replaced = `${content.slice(0, start)}${replacedRegion}${content.slice(end)}`;
     if (replaced === content) return 'unchanged';
     fs.writeFileSync(file, replaced, 'utf8');
     return 'written';
@@ -283,7 +302,8 @@ function installTarget(target, scope) {
     return true;
   } catch (error) {
     console.error(`❌ ${target.label}: 写入 ${shortFile} 失败（${error.message}），请手动添加以下配置:`);
-    console.error(MANUAL_SNIPPET.replace(/^/gm, '   '));
+    const snippet = format === 'toml' ? CODEX_MANUAL_SNIPPET : MANUAL_SNIPPET;
+    console.error(snippet.replace(/^/gm, '   '));
     return false;
   }
 }
@@ -381,4 +401,4 @@ async function run(argv) {
   process.exit(failed > 0 ? 1 : 0);
 }
 
-module.exports = { run, TARGETS };
+module.exports = { run, TARGETS, writeCodexToml };
