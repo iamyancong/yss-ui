@@ -9,7 +9,7 @@ YSS UI AI Skills 同步与 IDE 适配 CLI：一键拉取最新开发技能规范
 - 团队成员难以确保本地 AI 技能与组件库最新发版保持一致；
 - 手动配置 `.cursorrules` 或 `.agents/rules` 容易遗漏关键约束。
 
-`@yss-ui/skills-cli`（命令 `yss-skills`）提供**全自动、跨 IDE、零配置**的技能同步方案：
+`@yss-ui/skills-cli`（命令 `yss-skills`）提供单命令、跨 IDE 的技能同步方案，同步路径与 IDE 适配规则已内置默认约定：
 1. **自动拉取**：从 NPM Registry（公网或企业私服）下载最新 `@yss-ui/skills`；
 2. **规范主仓**：将业务技能同步至 `.agents/skills/`（AI Coding Agent 标准规范主目录）；
 3. **多 IDE 适配**：按 Skill 粒度自动为 `.cursor/skills`、`.claude/skills`、`.trae/skills`、`.agent/skills` 建立安全软链接（Windows 降级为拷贝），绝不覆盖或删除用户自建的第三方 Skills；

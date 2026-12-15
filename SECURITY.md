@@ -1,5 +1,7 @@
 # 安全策略 (Security Policy)
 
+> **English summary:** Do not report vulnerabilities via public issues, PRs or discussions. Use [GitHub private vulnerability reporting](https://github.com/iamyancong/yss-ui/security/advisories/new) and include the affected package/version, vulnerability type, minimal reproduction and known mitigations. Maintainers acknowledge reports within 3 working days, publish a fix with a changelog entry, and credit the reporter in a GitHub Security Advisory (with consent). Only the latest minor of each package is supported; dependency updates are tracked by Dependabot. The full policy in Chinese follows below.
+
 ## 支持的版本
 
 安全修复只发布在各包的最新 minor 版本上，请先升级到最新版本再确认问题是否仍然存在。

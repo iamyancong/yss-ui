@@ -1,0 +1,29 @@
+{
+  "name": "yss-ui-codex-quickstart",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal reproducible Vue 3 + YSS UI project for AI Agent (Codex/MCP) development workflows",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "vue-tsc --noEmit && vite build",
+    "test": "node --experimental-strip-types --test tests/*.node.test.mjs"
+  },
+  "dependencies": {
+    "@yss-ui/components": "1.13.0",
+    "ant-design-vue": "^4.2.6",
+    "dayjs": "^1.11.13",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "less": "^4.4.1",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.0",
+    "vue-tsc": "^2.1.6"
+  },
+  "engines": {
+    "node": ">=22.10.0"
+  }
+}

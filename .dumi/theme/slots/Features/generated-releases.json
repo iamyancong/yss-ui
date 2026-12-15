@@ -20,8 +20,8 @@
   {
     "key": "mcp",
     "pkg": "@yss-ui/mcp",
-    "version": "v0.16.2",
-    "date": "2026-12-08",
+    "version": "v0.16.3",
+    "date": "2026-12-15",
     "highlight": "首发：7 个文档查询工具 + 12 个 AI 工具一键安装器",
     "link": "/changelog/mcp",
     "tone": "cyan"

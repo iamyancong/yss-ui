@@ -79,13 +79,18 @@ export default defineConfig({
           children: [
             { title: 'Skills 技能同步', link: '/guide/ai-skills' },
             { title: 'MCP Server 查询', link: '/guide/mcp' },
+            { title: 'OpenAI Codex 集成', link: '/guide/codex-integration' },
             { title: 'LLMs.txt 全量文档', link: '/guide/llms' },
           ],
         },
-        {
-          title: '工程与质量',
-          children: [{ title: '测试覆盖矩阵', link: '/guide/test-coverage' }],
-        },
+        // {
+        //   title: '工程与质量',
+        //   children: [
+        //     { title: '测试覆盖矩阵', link: '/guide/test-coverage' },
+        //     { title: '开源影响力证据', link: '/guide/open-source-impact' },
+        //     { title: '生态与下游应用', link: '/guide/ecosystem' },
+        //   ],
+        // },
       ],
       '/components': [
         {

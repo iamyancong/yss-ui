@@ -89,6 +89,9 @@ export default defineConfig({
       'scripts/**',
       'packages/skills-cli/lib/sync.test.js',
       'packages/mcp/lib/tools.test.js',
+      // examples/ 是独立 npm 工程（自带 package.json 与 `npm test`），其 *.test.mjs 由 node --test 执行，
+      // 不纳入组件库 vitest 覆盖率与测试套件。
+      'examples/**',
     ],
   },
 });

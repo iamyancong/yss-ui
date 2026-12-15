@@ -86,7 +86,7 @@ npx -y @yss-ui/mcp install cursor --global         # Cursor/Antigravity 写全�
 | `gemini-cli` | 项目 `.gemini/settings.json`，`--global` 时 `~/.gemini/settings.json` |
 | `copilot-cli` | 全局 `~/.copilot/mcp-config.json` |
 
-> 安装器只增改 `mcpServers` 下的 `yss-ui` 条目，不会碰其他 server 配置；目标文件解析失败时会跳过并打印手工配置片段，绝不覆盖。重复执行安全（已配置则跳过）。
+> 安装器只增改 `yss-ui` 一个条目（JSON 目标在 `mcpServers` / VS Code 的 `servers` 下，Codex 目标为 `~/.codex/config.toml` 的 `[mcp_servers.yss-ui]` 表），不会碰其他 server 配置、注释或空行；目标文件解析失败时会跳过并打印对应该格式的手工配置片段，绝不覆盖。重复执行安全（已配置则跳过）。
 
 ## 手动配置方式
 
@@ -119,7 +119,7 @@ command = "npx"
 args = ["-y", "@yss-ui/mcp"]
 ```
 
-在 Codex 会话中输入 `/mcp` 可查看已连接的 server 与工具清单。
+在 Codex 会话中输入 `/mcp` 可查看已连接的 server 与工具清单；命令行可用 `codex mcp list`。配置文件位置、项目可信机制、Skills/AGENTS.md 集成、故障排查与版本兼容性见专项指南 [OpenAI Codex 集成指南](/guide/codex-integration)。
 
 ### Claude Code
 
@@ -159,7 +159,7 @@ claude mcp add yss-ui -- npx -y @yss-ui/mcp
 - Claude Code：`claude mcp list` 显示 `yss-ui: connected`；
 - Antigravity：MCP Servers 面板显示 `yss-ui` 及工具数量。
 
-不依赖任何 AI 工具的终端自检：运行 `npx -y @yss-ui/mcp`，stderr 输出 `yss-mcp v0.1.1 已启动（YSS UI v1.5.x，25 个文档条目）` 即 server 本身正常（Ctrl+C 退出）。
+不依赖任何 AI 工具的终端自检：运行 `npx -y @yss-ui/mcp`，stderr 输出 `yss-mcp v<已安装版本> 已启动…` 即 server 本身正常（Ctrl+C 退出）。
 
 ### 2. 调用层（发一条探针指令）
 
@@ -169,7 +169,7 @@ claude mcp add yss-ui -- npx -y @yss-ui/mcp
 用 yss-ui MCP 的 list_components 工具列出全部组件
 ```
 
-判定标准：回复中出现**工具调用卡片**（Cursor/Antigravity 会显示 "Called list_components" 之类的折叠块，Codex 显示 tool call 记录），且返回内容第一行带**真实版本号与索引时间**（如 `YSS UI v1.5.15（索引生成于 2026-08-13…）`）。版本号能对上 = 数据真的来自 MCP；没有卡片、直接口头列组件 = AI 在凭记忆编，未调用。
+判定标准：回复中出现**工具调用卡片**（Cursor/Antigravity 会显示 "Called list_components" 之类的折叠块，Codex 显示 tool call 记录），且返回内容第一行带**真实索引版本与生成时间**（形如 `YSS UI v<索引版本>（索引生成于 <时间>…）`）。版本号能对应上 = 数据真的来自 MCP；没有卡片、直接口头列组件 = AI 在凭记忆编，未调用。
 
 ### 3. 编码过程层（日常观察）
 

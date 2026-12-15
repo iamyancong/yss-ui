@@ -71,3 +71,72 @@
   - 遵循 Conventional Commits，格式：`<type>(<scope>): <subject>`。
   - Scope 必须为合规枚举值（如 `components`, `hooks`, `utils`, `theme`, `docs`, `skills`, `release` 等）。
   - 多 Issue 迭代时，遵循 **一 Issue 一原子 Commit** 原则。
+
+---
+
+## English Quick Guide
+
+A short path for international contributors. The authoritative Chinese rules above still apply in full.
+
+```bash
+# 1. Fork on GitHub, then clone your fork
+git clone https://github.com/<your-account>/yss-ui.git
+cd yss-ui
+
+# 2. Requirements: Node.js >= 22.10.0, pnpm >= 8.6.0 (repo pins pnpm@8.10.0)
+pnpm install
+
+# 3. Create a branch
+git checkout -b docs/update-xxx      # or feature/xxx, fix/issue-description
+
+# 4. Start the local docs dev server (http://localhost:8000)
+pnpm dev
+
+# 5. Before opening a PR
+pnpm quality
+```
+
+- Commit messages: `<type>(<scope>): <subject>` (Conventional Commits, enforced by Husky + Commitlint). Scopes are enumerated in [.commitlintrc.js](.commitlintrc.js) and [README.md](README.md).
+- Open a PR against `main` and fill in [.github/pull_request_template.md](.github/pull_request_template.md).
+- Issue templates: [Bug report](.github/ISSUE_TEMPLATE/bug_report.yml), [Feature request](.github/ISSUE_TEMPLATE/feature_request.yml), [Documentation improvement](.github/ISSUE_TEMPLATE/documentation.yml).
+- Security issues: **never** use public issues — see [SECURITY.md](SECURITY.md).
+- The English project introduction is [README.en.md](README.en.md); roadmap and maintainer workflows are [ROADMAP.md](ROADMAP.md) and [MAINTAINERS.md](MAINTAINERS.md).
+
+### First Contribution Path
+
+1. Pick an issue labelled `good first issue` / `help wanted` (see below), or open a [Documentation improvement](.github/ISSUE_TEMPLATE/documentation.yml) issue for a concrete inconsistency you found.
+2. Comment on the issue to claim it, then fork and create a `docs/*` or `fix/*` branch.
+3. Make the smallest change that resolves the issue; for docs-only changes run `pnpm validate:docs` and `pnpm build:docs:check`; for code changes run `pnpm quality`.
+4. Commit with a Conventional Commit message, push to your fork, and open a PR linking the issue (`Fixes #<id>`).
+5. Complete the PR checklist, then respond to review feedback. Squash & merge is done by the maintainer.
+
+### Good First Issues
+
+Labels are only recommended for tasks genuinely suitable for external contributors. Real candidates from the current repository (verify the issue is still open before starting):
+
+- Documentation consistency fixes: outdated version numbers in `docs/guide/*.md`, broken links or inaccurate API descriptions — see the [Documentation improvement](.github/ISSUE_TEMPLATE/documentation.yml) template and `pnpm validate:docs`.
+- Adding or improving a component Demo in `docs/**/demos/**` with a matching API table entry.
+- Extending the [test coverage matrix](docs/guide/test-coverage.md) backlog: modules with `0` test files or low line coverage (e.g. `theme/colors`, `utils/getUrlData`, `utils/clipboard`) — requires a `*.test.ts` under the matching package and `pnpm test:coverage`.
+- Reproducing and adding a minimal test case for open bugs [#97](https://github.com/iamyancong/yss-ui/issues/97) / [#99](https://github.com/iamyancong/yss-ui/issues/99) (do not close the issue unless the fix is complete).
+- Translating or polishing [README.en.md](README.en.md) against the real source (never invent APIs, versions or user numbers).
+
+Maintainers, not contributors, apply `good first issue` / `help wanted` labels; please do not label your own issue.
+
+### PR Acceptance Criteria
+
+A PR is accepted when all of the following hold:
+
+- [ ] Linked issue and a clear change description; one atomic commit per issue where practical.
+- [ ] Conventional Commit message with a valid scope (Commitlint gate).
+- [ ] `pnpm quality` passes locally (lint, Stylelint, `vue-tsc`, coverage, Node tests, consumer tests, API snapshot, Skills validation, docs validation, docs build check, AGENTS size).
+- [ ] Public API unchanged, or `pnpm check:api-snapshot --update` regenerated with an explicit compatibility explanation.
+- [ ] Sensitive behaviour files have behaviour contract tests; behavioural changes include `### ⚠️ 行为变化与升级说明` in the relevant `docs/changelog/*.md`.
+- [ ] Skills changes (`packages/skills/**`) run `pnpm sync:skills-docs` and `pnpm validate:skills`, with a `docs/changelog/skills.md` entry.
+- [ ] Split/deferred work gets its own follow-up Issue and a `TODO (#IssueId)` marker.
+- [ ] `node scripts/release-changed.js patch --dry` reviewed before release preparation.
+- [ ] No secrets, internal addresses, customer data or unauthorised screenshots (scanned by `scripts/skills/verify-no-secrets.py`).
+
+### Security Reporting
+
+Do not report vulnerabilities through public issues, PRs or discussions. Use [GitHub private vulnerability reporting](https://github.com/iamyancong/yss-ui/security/advisories/new); include affected package/version, vulnerability type, minimal reproduction and known mitigations. Maintainers acknowledge within 3 working days. Full policy: [SECURITY.md](SECURITY.md). Community behaviour: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+

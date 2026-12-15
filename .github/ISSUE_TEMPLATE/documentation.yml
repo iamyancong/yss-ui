@@ -1,0 +1,62 @@
+name: 📚 文档改进 / Documentation Improvement
+description: 报告文档错误、过时内容、断链或需要补充的示例（Report inaccurate, outdated or missing documentation）
+title: "[Docs] "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮助改进文档！提交前请先搜索已有 Issue 并确认问题在最新 `main` 分支仍然存在。
+        Thanks for improving the docs. Please search existing issues first and verify against the latest `main`.
+
+        **请勿在 Issue 中粘贴内网地址、账号、令牌或业务数据。** 安全问题请参考 SECURITY.md 私密报告。
+        Do not paste internal addresses, credentials or business data here; use SECURITY.md for security reports.
+  - type: dropdown
+    id: area
+    attributes:
+      label: 文档范围 / Area
+      options:
+        - 根目录 README / README.en.md
+        - 组件文档 docs/components/
+        - 指南 docs/guide/（含 Codex 集成、开源影响力、生态）
+        - 更新日志 docs/changelog/
+        - Skills 文档 docs/skills/
+        - 文档站导航 / llms.txt
+        - CONTRIBUTING / SECURITY / CODE_OF_CONDUCT / MAINTAINERS / ROADMAP
+        - 不确定 / Not sure
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: 具体位置 / Location
+      description: 文件路径、文档站 URL 或章节标题
+      placeholder: "例如 docs/guide/mcp.md — 常见问题 / e.g. docs/guide/mcp.md — FAQ"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 当前内容与问题 / Current content & problem
+      description: 引用现有表述并说明为什么不准确、过时或缺失；断链请给出目标 URL
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议修改 / Proposed change
+      description: 建议的准确表述或补充内容；如引用组件 API，请注明来源（MCP 工具、Schema、源码或发布产物）
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 事实依据 / Evidence (optional)
+      description: 可验证来源，例如 `get_component_docs` 输出、package.json exports、GitHub Release、npm 统计 API 或本地命令输出
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 参与贡献 / Contribution
+      options:
+        - label: 我愿意提交 PR 修复该文档问题 / I am willing to open a PR for this
+        - label: 我已运行 `pnpm validate:docs`（若修改文档）/ I ran `pnpm validate:docs` (if editing docs)

@@ -5,3 +5,5 @@
 .trae/skills
 packages/skills/*/examples
 /scripts/
+# 独立 npm 示例工程：依赖需单独安装，根 ESLint 无法解析其 @yss-ui/* 导入
+examples/

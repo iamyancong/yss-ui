@@ -5,6 +5,10 @@
 <h1 align="center">YSS UI</h1>
 
 <p align="center">
+  <b>简体中文</b> | <a href="README.en.md">English</a>
+</p>
+
+<p align="center">
   <b>AI-Native Frontend Infrastructure for Vue 3</b>
 </p>
 
@@ -18,7 +22,7 @@
 </p>
 
 <p align="center">
-  内置高性能表格 / 动态表单 / 自适应布局 Hooks / 主题 Token 系统，并原生提供领先的 AI 研发智能体套件（MCP & Skills）
+  内置高性能表格 / 动态表单 / 自适应布局 Hooks / 主题 Token 系统，并原生提供 MCP Server 与 Agent Skills 等 AI 辅助开发工具链
 </p>
 
 <p align="center">
@@ -73,11 +77,11 @@
 - 📝 **复杂表单与联动生态**：基于 `@formily/vue 2.x` + Ant Design Vue 深度整合的 `YFormily`，支持 JSON Schema 驱动、字段级异步联动（`x-reactions`）、新增/编辑/查看三态自由切换与自适应网格布局。
 - 📐 **自适应布局 Hooks**：提供 `@yss-ui/hooks`（如 `useTableHeight`、`useTreeHeight` 等），彻底解决中后台复杂嵌套布局中的双滚动条、高度塌陷与视口抖动问题。
 - 🎨 **统一设计 Token**：`@yss-ui/theme` 提供主色/功能色色板、间距与字体排版等静态设计 Token；暗色等主题切换沿用业务侧 Ant Design Vue `ConfigProvider` 的 `theme` 配置，组件库暂不提供独立的暗色主题或 CSS 变量映射。
-- 🤖 **领先的 AI 原生研发套件**：
-  - **Model Context Protocol (MCP)**：官方提供 `@yss-ui/mcp` Server，支持 AI 智能体实时精准检索组件 API 与真实代码示例，拒绝大模型幻觉。
-  - **AI Skills 规范注入**：通过 `@yss-ui/skills` 与 `@yss-ui/skills-cli`，一键将组件库开发规范、CRUD 模板与最佳实践注入 Cursor、Claude、Trae 等 AI 辅助工具。
+- 🤖 **AI 辅助开发工具链**：
+  - **Model Context Protocol (MCP)**：官方提供 `@yss-ui/mcp` Server，支持 AI 智能体实时查询组件 API 与官方代码示例，把「凭记忆猜配置」变成「先查证再生成」。
+  - **AI Skills 规范注入**：通过 `@yss-ui/skills` 与 `@yss-ui/skills-cli`，将组件库开发规范、CRUD 模板与最佳实践同步到 Cursor、Claude、Trae 等 AI 辅助工具。
   - **LLMs.txt 标准支持**：原生导出符合标准的 `llms.txt` / `llms-full.txt` 上下文文档。
-- ⚡ **坚实的现代工程底座**：采用 TypeScript 严格模式、pnpm Workspaces Monorepo 多包管理、Vitest 单元测试覆盖与严苛的 CI 质量门禁。
+- ⚡ **现代工程底座**：采用 TypeScript 严格模式、pnpm Workspaces Monorepo 多包管理、Vitest 单元测试覆盖与 CI 质量门禁。
 
 ---
 
@@ -187,7 +191,7 @@ pnpm dev
 
 ## 🤖 AI 原生生态集成
 
-YSS UI 是业界首批为 **AI-Assisted Coding（智能体辅助编程）** 提供系统级支持的前端组件库。
+YSS UI 将组件文档、官方 Demo 与开发规范打成随包发布的离线索引，供 AI 辅助编程工具通过 MCP 按需查询。是否真正生效取决于智能体是否调用工具，以及项目自身的类型检查与测试；本项目不声称能够彻底消除模型幻觉。
 
 ```mermaid
 flowchart LR
@@ -195,7 +199,7 @@ flowchart LR
     B -->|精准查阅 API & Demo| C["@yss-ui/mcp (MCP Server)"]
     B -->|注入最佳工程实践| D["@yss-ui/skills (Skills)"]
     B -->|读取全量规范上下文| E["llms-full.txt (LLM Context)"]
-    C & D & E -->|零幻觉高质量代码| F[高质量业务交付]
+    C & D & E -->|可核对的组件配置| F[高质量业务交付]
 ```
 
 ### 1. AI 技能同步 (@yss-ui/skills-cli)
@@ -397,6 +401,7 @@ node scripts/release-changed.js patch --dry
 
 - **提交缺陷或建议**：如果在使用过程中遇到问题，欢迎提交 [GitHub Issues](https://github.com/iamyancong/yss-ui/issues)。
 - **贡献代码或文档**：详细的代码组织规则、组件 hooks 拆分要求与测试指引请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- **维护者与治理**：实际维护流程与可验证链路见 [MAINTAINERS.md](MAINTAINERS.md)；公开路线图见 [ROADMAP.md](ROADMAP.md)；生态与下游应用见 [生态指南](docs/guide/ecosystem.md)，开源影响力数据见 [影响力证据](docs/guide/open-source-impact.md)，Codex 专项接入见 [Codex 集成指南](docs/guide/codex-integration.md)。
 - **安全问题反馈**：如发现敏感信息泄漏或严重安全隐患，请直接与项目负责人联系。
 
 ---
@@ -455,7 +460,9 @@ We aim to leverage AI-assisted development tools, including OpenAI Codex, to acc
 **Project links:**
 
 - [Project documentation](https://iamyancong.github.io/yss-ui/)
+- [English README](README.en.md) · [中文 README](README.md)
 - [MCP package](https://www.npmjs.com/package/@yss-ui/mcp)
+- [Codex integration guide](docs/guide/codex-integration.md) · [Open source impact](docs/guide/open-source-impact.md) · [Ecosystem](docs/guide/ecosystem.md) · [Maintainers](MAINTAINERS.md) · [Roadmap](ROADMAP.md)
 - [Downstream application](https://github.com/iamyancong/yuyan)
 
 ---
