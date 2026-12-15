@@ -199,8 +199,12 @@ exit 1
         );
 
         // 2. 验证 clone 超时：创建半成品目录并 sleep，验证 TEMPLATE_GIT_TIMEOUT、退出码 5 与半成品清理
-        process.env.YSS_CREATE_GIT_TIMEOUT_MS = '120';
+        // 超时值不能过小：在较慢的 CI / 沙箱环境中，spawn 子进程本身的开销就可能超过百毫秒，
+        // 导致假 git 还没来得及写捕获文件就被 SIGTERM，断言会误读上一步残留（曾稳定失败于 120ms）。
+        process.env.YSS_CREATE_GIT_TIMEOUT_MS = '1000';
         const credUrl = 'https://user:secret-tok@git.example.com/fe/slow.git';
+        // 捕获文件在多步骤间复用，先清理上一步残留，确保断言只基于本步骤的真实输出。
+        await fs.rm(captureFile, { force: true });
         await withFakeGit(
           `
 {
