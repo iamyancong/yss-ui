@@ -24,8 +24,7 @@ const DOCS_DIR = path.join(ROOT_DIR, 'docs');
 /** 公开在线文档站基址（与 scripts/docs/generate-llms.js 保持一致）。 */
 const DOCS_BASE_URL = (process.env.DOCS_BASE_URL || 'https://iamyancong.github.io/yss-ui').replace(/\/+$/, '');
 
-/** YSS 体系官网与开源仓库地址。 */
-const ECOSYSTEM_URL = 'https://iamyancong.github.io/';
+/** YSS 开源仓库地址。 */
 const REPOSITORY_URL = 'https://github.com/iamyancong/yss-ui';
 
 /** 每个更新日志文件纳入 MCP 索引的最近版本数上限（控制 index.json 体积）。 */
@@ -367,7 +366,6 @@ function extractRecentChangelog(raw, maxReleases = MAX_CHANGELOG_RELEASES) {
 function buildSiteInfo(componentsVersion, mcpVersion, skillsVersion) {
   return {
     docsBaseUrl: DOCS_BASE_URL,
-    ecosystemUrl: ECOSYSTEM_URL,
     repositoryUrl: REPOSITORY_URL,
     llmsUrl: `${DOCS_BASE_URL}/llms.txt`,
     llmsFullUrl: `${DOCS_BASE_URL}/llms-full.txt`,
@@ -407,7 +405,6 @@ function buildGuides(sidebar, siteInfo) {
     `- **AI Skills 技能文档**：${siteInfo.docsBaseUrl}/skills`,
     `- **MCP Server 集成指南**：${siteInfo.docsBaseUrl}/guide/mcp`,
     `- **版本更新日志**：${siteInfo.docsBaseUrl}/changelog`,
-    `- **YSS 体系官网**：${siteInfo.ecosystemUrl}`,
     `- **GitHub 开源仓库**：${siteInfo.repositoryUrl}`,
     `- **LLMs 索引文件**：${siteInfo.llmsUrl}`,
     `- **LLMs 全量文档**：${siteInfo.llmsFullUrl}`,

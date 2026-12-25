@@ -27,7 +27,6 @@ const DOCS_DIR = path.join(REPO_ROOT, 'docs');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'dist', 'wecom');
 
 const DOCS_BASE_URL = (process.env.DOCS_BASE_URL || 'https://iamyancong.github.io/yss-ui').replace(/\/+$/, '');
-const ECOSYSTEM_URL = 'https://iamyancong.github.io/';
 const REPOSITORY_URL = 'https://github.com/iamyancong/yss-ui';
 
 /**
@@ -103,7 +102,6 @@ async function loadContext(env = process.env) {
   return {
     generatedDate: new Date().toISOString().slice(0, 10),
     docsBaseUrl: DOCS_BASE_URL,
-    ecosystemUrl: ECOSYSTEM_URL,
     repositoryUrl: REPOSITORY_URL,
     versions: {
       components: componentsPkg.version,
@@ -140,7 +138,6 @@ function buildSiteLinksMarkdown(ctx) {
     `- **AI Skills 规范文档**：${ctx.docsBaseUrl}/skills`,
     `- **MCP Server 集成指南**：${ctx.docsBaseUrl}/guide/mcp`,
     `- **版本更新日志**：${ctx.docsBaseUrl}/changelog`,
-    `- **YSS 体系官网**：${ctx.ecosystemUrl}`,
     `- **GitHub 开源仓库**：${ctx.repositoryUrl}`,
     `- **LLMs 精简索引**：${ctx.docsBaseUrl}/llms.txt`,
     `- **LLMs 全量文档**：${ctx.docsBaseUrl}/llms-full.txt`,
@@ -193,7 +190,7 @@ export function buildWecomQaTable(ctx) {
     [
       'YSS UI 源码仓库地址是什么？',
       'yss-ui github 地址\n组件库 git 仓库在哪\n开源地址是什么',
-      `YSS UI 开源地址如下：\n1. GitHub 仓库：${ctx.repositoryUrl}\n2. 问题反馈（Issues）：${ctx.repositoryUrl}/issues\n3. YSS 体系官网：${ctx.ecosystemUrl}`,
+      `YSS UI 开源地址如下：\n1. GitHub 仓库：${ctx.repositoryUrl}\n2. 问题反馈（Issues）：${ctx.repositoryUrl}/issues`,
     ],
     [
       'YSS UI 的 LLMs.txt 全量文档地址是什么？',
